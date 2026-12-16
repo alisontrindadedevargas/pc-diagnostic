@@ -65,7 +65,7 @@ def _windows_filesystem(kernel, root: str) -> str | None:
 
 def _windows_volumes(
     issues: list[DiagnosticIssue],
-) -> Iterator[tuple[str, list[Callable]]]:
+) -> Iterator[tuple[str, str | None, list[Callable]]]:
     # psutil.disk_partitions may read removable media during enumeration.
     kernel = _windows_kernel()
     mask = kernel.GetLogicalDrives()
@@ -86,7 +86,7 @@ def _windows_volumes(
             issues, "storage.filesystem", partial(_windows_filesystem, kernel, root)
         )
         if filesystem:
-            yield filesystem, [partial(psutil.disk_usage, root)]
+            yield filesystem, f"{letter}:", [partial(psutil.disk_usage, root)]
 
 
 class _Mount(NamedTuple):
@@ -183,7 +183,7 @@ def _linux_usage(mount: _Mount, table: dict[PurePosixPath, _Mount | None]):
 
 def _linux_volumes(
     issues: list[DiagnosticIssue],
-) -> Iterator[tuple[str, list[Callable]]]:
+) -> Iterator[tuple[str, str | None, list[Callable]]]:
     table = _mount_table()
     if not hasattr(os, "O_PATH"):
         raise NotImplementedError
@@ -232,7 +232,8 @@ def _linux_volumes(
         if len({m.filesystem for m in mounts}) != 1:
             issues.append(DiagnosticIssue("storage.filesystem", IssueKind.UNAVAILABLE))
             continue
-        yield mounts[0].filesystem, [partial(_linux_usage, m, table) for m in mounts]
+        queries = [partial(_linux_usage, m, table) for m in mounts]
+        yield mounts[0].filesystem, None, queries
 
 
 def collect_storage(issues: list[DiagnosticIssue]) -> tuple[StorageVolume, ...]:
@@ -244,14 +245,14 @@ def collect_storage(issues: list[DiagnosticIssue]) -> tuple[StorageVolume, ...]:
         raise NotImplementedError
 
     volumes = []
-    for index, (filesystem, queries) in enumerate(candidates, start=1):
+    for index, (filesystem, label, queries) in enumerate(candidates, start=1):
         volume_id = f"volume_{index}"
         for query in queries:
             usage = read(issues, f"storage.{volume_id}.usage", query)
             if usage is not None:
                 break
         else:
-            volumes.append(StorageVolume(volume_id, filesystem))
+            volumes.append(StorageVolume(volume_id, filesystem, display_label=label))
             continue
         volumes.append(
             StorageVolume(
@@ -261,6 +262,7 @@ def collect_storage(issues: list[DiagnosticIssue]) -> tuple[StorageVolume, ...]:
                 used_bytes=usage.used,
                 available_bytes=usage.free,
                 usage_percent=usage.percent,
+                display_label=label,
             )
         )
     if not volumes:
