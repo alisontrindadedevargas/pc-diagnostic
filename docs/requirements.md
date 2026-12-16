@@ -2,12 +2,11 @@
 
 ## Escopo da versão inicial
 
-A primeira versão funcional reúne o núcleo de diagnóstico da P01
-e a interface de terminal da P02. O objetivo é permitir uma triagem local
-sob demanda. A P00 preparou o pacote e a P01 disponibiliza a consulta via
-Python. A P02 acrescenta a interface de terminal em português.
+A triagem local sob demanda reúne o núcleo de diagnóstico da P01,
+a interface de terminal da P02 e a janela opcional da P03. A instalação
+sem Qt deve manter a consulta Python e todos os comandos de terminal.
 
-Interface gráfica, monitoramento contínuo, histórico, exportação de
+Monitoramento contínuo, histórico, exportação de
 relatórios e distribuição de executáveis ficam fora desse recorte.
 
 ## Requisitos funcionais
@@ -19,6 +18,9 @@ relatórios e distribuição de executáveis ficam fora desse recorte.
 | RF03 | Preservar resultados parciais na P01. | O relatório separa acesso negado, informação ausente e erro operacional, mantendo as demais medições. |
 | RF04 | Permitir omissão do armazenamento. | `--skip-storage` mantém as outras consultas e identifica a omissão sem iniciar a coleta de volumes. |
 | RF05 | Consultar a ajuda e a versão instalada. | `--help` e `--version` funcionam sem carregar coletores. |
+| RF06 | Abrir a janela por comando ou módulo. | Não há consulta inicial e o armazenamento começa desmarcado. |
+| RF07 | Acompanhar e interromper uma consulta. | A janela indica atividade, permite cancelar ou fechar e impede consultas simultâneas. |
+| RF08 | Examinar resultados na janela. | Os cartões preservam zeros e resultados parciais, identificam omissão e distinguem uma leitura anterior após falha. |
 
 ## Requisitos não funcionais
 
@@ -69,6 +71,22 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
 - Retornar 0 para relatório completo, parcial, com omissão, ajuda ou versão,
   1 para falha fatal e 2 para argumentos inválidos. Evitar mensagens que
   reproduzam dados sensíveis.
+
+## Critérios técnicos da P03
+
+- Manter o PySide6 opcional no extra `gui`, com instruções quando ausente.
+  Oferecer `pc-diagnostic-gui` e `python -m pc_diagnostic.gui`.
+- Usar layouts redimensionáveis, controles de teclado e indicadores de
+  utilização com o valor numérico correspondente. Identificar o horário
+  UTC, a arquitetura do Python e os dados indisponíveis.
+- Isolar a consulta em um processo Python sem Qt e validar o JSON interno
+  versionado. Limitar a resposta a 256 KiB. Tratar falhas de início, saída
+  anormal e respostas incompletas sem expor detalhes privados.
+- Solicitar encerramento após 60 segundos ou por ação do usuário. Aguardar
+  o término por sinais, sem bloquear a janela ou garantir saída imediata.
+- Exercitar a interface com dados simulados e processos controlados.
+  Separar a validação gráfica da matriz sem Qt. A execução local da GUI
+  usa Windows, Python 3.14.6 e PySide6 6.12.1.
 
 ## Fundação e compatibilidade
 

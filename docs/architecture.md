@@ -16,6 +16,65 @@ as sondas do psutil nem inicia a consulta.
 | `services/diagnostic.py` | Reúne os resultados e as ocorrências em memória. |
 | `cli/main.py` | Interpreta os argumentos, obtém as versões e executa o serviço. |
 | `cli/formatter.py` | Recebe o relatório e as versões para produzir texto em português. |
+| `gui/app.py` e `gui/__main__.py` | Iniciam a janela somente a pedido e orientam a instalação se faltar Qt. |
+| `gui/window.py` e `gui/widgets.py` | Organizam os controles e cartões, inclusive a transição para uma coluna. |
+| `gui/theme.py` e `gui/presentation.py` | Definem a identidade visual e a formatação em português. |
+| `gui/controller.py` | Coordena sinais de um QProcess por execução e o temporizador. |
+| `gui/worker.py` e `gui/protocol.py` | Chamam o serviço e transferem o resultado validado sem importar Qt. |
+
+## Janela e processo de diagnóstico
+
+`python -m pc_diagnostic.gui` e `pc-diagnostic-gui` usam a mesma inicialização.
+O pacote gráfico por si só não importa Qt. A janela não coleta ao abrir.
+Ao executar, o controlador inicia `sys.executable -I -m pc_diagnostic.gui.worker`
+com uma única opção interna. Por precaução, o padrão gráfico equivale a
+`run_diagnostic(skip_storage=True)`. A CLI e o serviço mantêm seus padrões.
+
+O [modo isolado do Python](https://docs.python.org/3/using/cmdline.html#cmdoption-I)
+impede a inclusão automática do diretório atual na busca de módulos,
+ignora `PYTHONPATH` e as demais variáveis `PYTHON*` na inicialização e
+exclui o diretório de pacotes do usuário. Assim, um pacote homônimo no
+diretório de trabalho ou em `PYTHONPATH` não substitui o worker por essas vias.
+O projeto deve estar instalado no ambiente do interpretador da GUI.
+A instalação editável na `.venv` continua válida.
+
+O isolamento se aplica ao início do worker. O processo mantém as permissões
+do usuário e continua confiando no interpretador, nos pacotes instalados,
+nos [arquivos `.pth`](https://docs.python.org/3/library/site.html) processados
+nesse ambiente e no código-fonte da instalação editável. A opção `-I`
+não verifica a integridade desses arquivos nem restringe o acesso ao sistema.
+
+O processo separado isola as chamadas síncronas, sem duplicar coletores
+ou depender da entrega de eventos Qt dentro de uma chamada nativa. O
+controlador lê a saída por sinais e só aceita o resultado após saída normal
+com código zero. Um erro de início dispensa o sinal de conclusão. Cancelar,
+fechar a janela ou atingir o limite de 60 segundos solicita o encerramento
+com `QProcess.kill()`. Um pedido durante a inicialização é atendido quando
+o processo inicia. A janela continua processando eventos até a confirmação
+de saída. O sistema operacional pode atrasar essa confirmação.
+
+Enquanto houver um processo ativo, inclusive durante o encerramento, uma
+nova solicitação é recusada. Cada temporizador pertence ao processo da
+respectiva coleta. Os callbacks verificam a identidade do processo e o
+controlador agenda sua liberação após a saída. Um resultado válido,
+inclusive parcial, substitui o painel anterior. Durante nova coleta ou
+após falha, a janela identifica os dados anteriores e conserva seu horário.
+
+### Protocolo local
+
+O filho escreve em stdout um único objeto JSON UTF-8, com `version` igual
+a 1 e `report` correspondente ao modelo. O instante é ISO 8601 em UTC,
+as tuplas são listas e as ausências são `null`. A validação nas duas pontas
+confere campos obrigatórios, chaves duplicadas, tipos, intervalos, letras
+de unidade e numeração dos volumes. O pai também verifica a opção de
+armazenamento solicitada. A resposta tem limite de 256 KiB, 128 volumes e
+512 ocorrências para limitar o trabalho de leitura e criação de controles.
+Uma resposta inválida, truncada ou acima dos limites é descartada por inteiro.
+
+O canal de erro é descartado e o filho sinaliza falhas por código de saída.
+A interface usa texto simples e mensagens locais, sem reproduzir exceções
+ou caminhos recebidos. Não há arquivo intermediário, conexão de rede,
+histórico persistente ou consulta periódica.
 
 ## Interface de terminal
 
@@ -89,8 +148,8 @@ As consultas nativas são síncronas. Um dispositivo com falha pode atrasar
 ou bloquear a resposta, inclusive durante a classificação do volume.
 Não há limite garantido para a duração total do diagnóstico. O tratamento
 de resultados parciais só atua depois que a operação retorna ou falha.
-Antes de oferecer uma interface gráfica a usuários finais, será necessário
-avaliar o isolamento dessas operações para manter a interface responsiva.
+Na P03, o temporizador limita a espera antes de solicitar o encerramento
+do filho. Ele não impõe um prazo à operação nativa.
 
 ## Seleção conservadora de volumes
 
