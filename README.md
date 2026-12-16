@@ -4,14 +4,14 @@ O PC Diagnostic reúne informações de sistema, processador, memória e
 armazenamento para ajudar profissionais de suporte a investigar lentidão
 e falta de espaço. A consulta é local, sob demanda e somente leitura.
 
-A P02 disponibiliza o comando `pc-diagnostic` e mantém o serviço Python da
-P01. Ainda não há interface gráfica, histórico, persistência ou exportação
-de relatórios.
+A P03 acrescenta uma janela opcional em português. A interface de terminal
+e o serviço Python continuam disponíveis sem Qt. Cada execução produz uma
+consulta pontual, sem histórico, telemetria ou exportação de relatórios.
 
 ## Instalação para desenvolvimento
 
 Use Python 3.11 ou superior na raiz do repositório. O projeto usa `venv`,
-`pip` e setuptools. A única dependência de execução é
+`pip` e setuptools. A única dependência de execução do núcleo é
 [psutil](https://pypi.org/project/psutil/7.2.2/) na faixa `>=7.2.2,<8`.
 A versão mínima foi validada localmente e a próxima versão principal
 depende de revisão. O extra `dev` instala pytest e Ruff.
@@ -34,8 +34,44 @@ python3 -m venv .venv
 .venv/bin/python -m pc_diagnostic --skip-storage
 ```
 
-Se já tiver a `.venv` da P01, repita apenas a instalação editável para
-registrar o novo comando. Os caminhos acima dispensam ativação.
+Os caminhos acima dispensam ativação. Em um ambiente existente, repita a
+instalação editável para registrar os comandos.
+
+## Interface gráfica opcional
+
+Na raiz do repositório, com o ambiente virtual ativo, execute
+
+```text
+python -m pip install -e ".[dev,gui]"
+python -m pc_diagnostic.gui
+```
+
+Também é possível iniciar pelo comando `pc-diagnostic-gui`. Para uso sem
+as ferramentas de desenvolvimento, instale apenas `".[gui]"`. No PowerShell
+sem ativação, use os caminhos completos dos executáveis da pasta local.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,gui]"
+.\.venv\Scripts\pc-diagnostic-gui.exe
+```
+
+1. A janela abre sem consultar o equipamento. **Incluir armazenamento**
+   começa desmarcado. Ative a opção somente se desejar consultar volumes.
+2. Selecione **Executar diagnóstico**. Use Tab para navegar e Espaço para
+   acionar o controle em foco. Reduza a largura para ler em uma coluna.
+3. Use **Cancelar** ou Esc para interromper. Após 60 segundos, a janela
+   solicita o encerramento do processo automaticamente. Uma chamada
+   bloqueada no sistema pode atrasar a saída. O fechamento da janela e
+   uma nova execução dependem da confirmação do fim do processo.
+4. Confira o horário em UTC e as ocorrências. Dados ausentes aparecem
+   como `Indisponível`. Uma tentativa sem resultado mantém a última leitura
+   identificada como anterior. O uso elevado não comprova defeito físico.
+
+O extra usa [PySide6](https://pypi.org/project/PySide6/6.12.1/) na faixa
+`>=6.12.1,<6.13`. A versão inicial tem wheel Windows x64 compatível com
+o CPython 3.14 local. A faixa aceita correções dessa série e reserva a
+próxima versão secundária para revalidação. Confira a disponibilidade de
+wheels e das bibliotecas gráficas do sistema antes de usar outra plataforma.
 
 ## Uso no terminal
 
@@ -150,9 +186,14 @@ psutil pode ler tempos de CPU para se inicializar. A suíte não publica
 essas medições. Para a integração real, execute a CLI somente em uma
 máquina autorizada.
 
-A P02 foi validada localmente no Windows com Python 3.14.6. A CI está
-configurada para Windows e Ubuntu com Python 3.11 a 3.14. O resultado de
-cada revisão deve ser conferido no GitHub Actions.
+Para testar separadamente, use `python -m pytest --ignore=tests/gui` para
+o núcleo, a CLI e o protocolo, ou `python -m pytest tests/gui` após instalar
+o extra gráfico. Os testes de janela usam o plugin `offscreen` por padrão.
+
+A P03 foi exercitada localmente no Windows com Python 3.14.6 e PySide6
+6.12.1. A matriz sem Qt mantém Windows e Ubuntu com Python 3.11 a 3.14.
+O trabalho gráfico separado está configurado para Windows e Python 3.14.
+A execução da CI da P03 ainda precisa ser confirmada no GitHub Actions.
 
 ## Documentação
 
@@ -162,4 +203,8 @@ cada revisão deve ser conferido no GitHub Actions.
 
 ## Licença
 
-Distribuído sob a [licença MIT](LICENSE).
+O código do projeto mantém a [licença MIT](LICENSE). O PySide6 tem
+[licenciamento próprio](https://pypi.org/project/PySide6/6.12.1/), com
+opções LGPLv3, GPLv2, GPLv3 e comercial. Antes de redistribuir, verifique
+os [termos dos componentes Qt](https://doc.qt.io/qtforpython-6/licenses.html)
+e de terceiros incluídos na distribuição.
