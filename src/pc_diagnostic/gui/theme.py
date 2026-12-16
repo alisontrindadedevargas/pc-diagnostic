@@ -21,6 +21,9 @@ _PATHS = {
     "list": "M8 6H21M8 12H21M8 18H21M3 6H4M3 12H4M3 18H4",
     "run": "M6 4L19 12L6 20Z",
     "stop": "M5 5H19V19H5Z",
+    "board": "M3 3H21V21H3Z M6 6H12V12H6Z M16 6V12M18 6V12M6 16H13M6 18H15",
+    "battery": "M2 6H20V18H2Z M22 10V14M6 10V14M10 10V14M14 10V14",
+    "bios": "M5 6H19V18H5Z M8 3V6M12 3V6M16 3V6M8 18V21M12 18V21M16 18V21M8 10H10",
 }
 
 
@@ -57,6 +60,16 @@ QWidget {
     font-size: 14px;
 }
 QMainWindow, QScrollArea, QWidget#page { background: #101822; border: none; }
+QTabWidget::pane { border: 0; background: #101822; }
+QTabBar::tab {
+    background: #101822;
+    color: #bdccda;
+    padding: 12px 18px;
+    border-bottom: 2px solid #304152;
+}
+QTabBar::tab:selected { color: #61e1cd; border-color: #58dfc9; }
+QTabBar::tab:hover { background: #192634; }
+QTabBar::tab:disabled { color: #8496a8; }
 QFrame#header { background: #15212e; border-bottom: 1px solid #2a3949; }
 QFrame#card {
     background: #192634;

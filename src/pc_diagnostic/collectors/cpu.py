@@ -36,15 +36,23 @@ def _frequency() -> float | None:
     return None
 
 
+def cpu_identity(
+    issues: list[DiagnosticIssue],
+) -> tuple[str | None, int | None, int | None]:
+    """Return the aggregate identity without sampling usage or frequency."""
+    return (
+        read(issues, "cpu.model", _model),
+        read(issues, "cpu.physical_cores", lambda: psutil.cpu_count(logical=False)),
+        read(issues, "cpu.logical_processors", lambda: psutil.cpu_count(logical=True)),
+    )
+
+
 def collect_cpu(issues: list[DiagnosticIssue]) -> CpuInfo:
+    model, cores, logical = cpu_identity(issues)
     return CpuInfo(
-        model=read(issues, "cpu.model", _model),
-        physical_cores=read(
-            issues, "cpu.physical_cores", lambda: psutil.cpu_count(logical=False)
-        ),
-        logical_processors=read(
-            issues, "cpu.logical_processors", lambda: psutil.cpu_count(logical=True)
-        ),
+        model=model,
+        physical_cores=cores,
+        logical_processors=logical,
         frequency_mhz=read(issues, "cpu.frequency_mhz", _frequency),
         usage_percent=read(
             issues,

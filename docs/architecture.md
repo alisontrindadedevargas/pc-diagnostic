@@ -76,6 +76,106 @@ A interface usa texto simples e mensagens locais, sem reproduzir exceções
 ou caminhos recebidos. Não há arquivo intermediário, conexão de rede,
 histórico persistente ou consulta periódica.
 
+## Inventário de hardware
+
+`pc_diagnostic.services.inventory.run_inventory()` produz um
+`InventoryReport` imutável com o horário inicial em UTC e seis seções.
+Cada seção contém uma tupla de registros e um estado. Não há dependência
+de Qt, execução de `run_diagnostic()` ou medição de discos nesse fluxo.
+O diagnóstico mantém os contratos da P03. A função `cpu_identity()`
+compartilha as leituras de nome e contagens sem amostrar a utilização.
+
+O pacote `inventory/` separa modelos, normalização, provedores Windows
+e portável, protocolo e processo de coleta. A apresentação em português
+compartilha rótulos e unidades, com renderizadores próprios em
+`cli/inventory.py` e `gui/inventory.py`. A CLI aceita `--inventory` ou
+`--skip-storage` de maneira mutuamente exclusiva. Ajuda e versão dispensam
+carregamento de COM e psutil.
+
+### Fontes e campos autorizados
+
+O extra `inventory` condiciona [pywin32](https://pypi.org/project/pywin32/312/)
+ao Windows. O projeto adota `>=312,<313` para limitar a integração à
+compilação verificada com wheel CPython 3.14 para Windows x64. A próxima
+compilação requer nova validação. A instalação segue as
+[instruções do projeto](https://github.com/mhammond/pywin32) sem executar
+o script de pós-instalação global na máquina.
+
+O provedor inicializa COM na thread de consulta e libera sua inicialização
+ao terminar. Usa automação dinâmica diretamente, sem PowerShell.
+[ConnectServer](https://learn.microsoft.com/windows/win32/wmisdk/swbemlocator-connectserver)
+recebe o destino fixo `.` e o namespace `root\CIMV2`.
+[ExecQuery](https://learn.microsoft.com/windows/win32/wmisdk/swbemservices-execquery)
+percorre resultados WQL em uma direção, com retorno semissíncrono.
+O provedor solicita e lê exclusivamente as propriedades da tabela.
+
+| Grupo e referência Microsoft | Propriedades WMI | Interpretação |
+| --- | --- | --- |
+| [Win32_Processor](https://learn.microsoft.com/windows/win32/cimwin32prov/win32-processor) | `Name`, `Manufacturer`, `NumberOfCores`, `NumberOfLogicalProcessors`, `SocketDesignation`, `MaxClockSpeed`, `L2CacheSize`, `L3CacheSize` | Um registro por processador informado, soquete declarado, máximo em MHz e caches em KB. |
+| [Win32_BaseBoard](https://learn.microsoft.com/windows/win32/cimwin32prov/win32-baseboard) | `Manufacturer`, `Product`, `Version` | Fabricante, modelo e revisão informados. |
+| [Win32_BIOS](https://learn.microsoft.com/windows/win32/cimwin32prov/win32-bios) | `Manufacturer`, `SMBIOSBIOSVersion`, `ReleaseDate` | Data civil da versão em formato CIM, sem conversão de fuso nem inferência de UEFI ou Legacy. |
+| [Win32_PhysicalMemory](https://learn.microsoft.com/windows/win32/cimwin32prov/win32-physicalmemory) | `Capacity`, `Manufacturer`, `PartNumber`, `SMBIOSMemoryType`, `ConfiguredClockSpeed`, `DeviceLocator` | Capacidade em bytes convertida para GiB na tela, código da peça e posição do módulo. Apenas módulos retornados, sem estimar slots vazios. |
+| [Win32_VideoController](https://learn.microsoft.com/windows/win32/cimwin32prov/win32-videocontroller) | `Name`, `AdapterCompatibility`, `DriverVersion` | Nome, fabricante informado e driver por adaptador. Provedores sem WDDM podem devolver dados imprecisos. VRAM não é consultada. |
+
+Para o tipo de memória, o [SMBIOS 3.8, estrutura 17, seção 7.18.2](https://www.dmtf.org/sites/default/files/standards/documents/DSP0134_3.8.0.pdf)
+define os códigos hexadecimais 12, 13, 14, 18, 1A, 1B–1E, 22 e 23
+para DDR, DDR2, DDR2 FB-DIMM, DDR3, DDR4, LPDDR até LPDDR4, DDR5 e LPDDR5,
+respectivamente. Códigos sem tradução mantêm o número quando válido.
+O WMI documenta `ConfiguredClockSpeed` em MHz. A especificação SMBIOS
+moderna descreve a velocidade configurada em MT/s. Mostramos o número
+do WMI na unidade declarada por essa API e identificamos a fonte.
+Não há divisão por dois, multiplicação ou cálculo de taxa efetiva.
+Zero e a sentinela 65535 deixam essa velocidade indisponível.
+
+### Bateria e suporte por plataforma
+
+O [psutil.sensors_battery()](https://psutil.readthedocs.io/stable/#psutil.sensors_battery)
+pode devolver `None` tanto por ausência como por falta de dados. O provedor
+portável registra esse caso como indisponível e diferencia função ausente,
+erro de leitura e estimativa desconhecida. Preserva `percent`, `power_plugged`
+e `secsleft` quando válidos. O tempo em segundos é exibido como HH:MM:SS.
+
+No Windows a leitura direta de
+[SYSTEM_POWER_STATUS](https://learn.microsoft.com/windows/win32/api/winbase/ns-winbase-system_power_status)
+por GetSystemPowerStatus preserva distinções que o psutil pode perder.
+`BatteryFlag` 128 identifica ausência e 255 indica estado desconhecido.
+`ACLineStatus` 0 e 1 distinguem alimentação pela bateria e externa.
+`BatteryLifePercent` inclui 0% legítimo. `BatteryLifeTime` igual a
+0xFFFFFFFF indica estimativa desconhecida. Em alimentação externa
+nenhuma autonomia é calculada. A informação é do sistema como um todo.
+Não se avaliam desgaste ou saúde da bateria.
+
+Sem pywin32 ou fora do Windows, as seções WMI indicam a dependência
+ausente ou a plataforma sem suporte. A bateria é consultada de forma
+independente. Se não houver registros WMI de CPU, um resumo agregado
+do núcleo pode acompanhar o estado da consulta. Esse resumo não
+atribui as contagens a um soquete físico.
+
+### Falhas, privacidade e isolamento
+
+Falhas de propriedade preservam as demais leituras. Uma enumeração
+interrompida conserva os registros já lidos e marca a seção como parcial.
+Um resultado vazio indica indisponibilidade. Ausência confirmada de bateria
+é um estado válido. As consultas não pedem números de série, UUIDs,
+identificadores de dispositivos, usuários, nomes de computador, MACs,
+chaves ou caminhos. Textos de fabricante passam por limites, filtros de
+placeholders e padrões de risco. O slot aceita apenas formatos conhecidos.
+Essas regras conservadoras podem omitir dados legítimos e não garantem
+a identificação de todo texto arbitrário inserido por um fabricante.
+
+As duas abas usam o mesmo controlador. A aba inativa fica indisponível
+durante a coleta. O inventário inicia `sys.executable -I -m pc_diagnostic.inventory.worker`
+sem processos auxiliares. Cancelamento, timeout de 60 s, verificação da
+identidade de callbacks e fechamento seguem o ciclo de vida da P03.
+O limite não garante interrupção imediata de uma chamada ao sistema.
+Cada aba mantém o último resultado válido durante uma nova tentativa.
+
+O envelope JSON próprio usa `kind=inventory`, `version=1` e `report`.
+O leitor valida UTC, chaves, duplicatas, tipos, intervalos, textos e
+coerência entre estado e itens. Há limites de 256 KiB, 128 caracteres
+por campo textual e 32 registros por grupo WMI. Registros excedentes
+tornam o grupo parcial. O protocolo do diagnóstico permanece separado.
+
 ## Interface de terminal
 
 O script `pc-diagnostic` registrado no `pyproject.toml` e o módulo
