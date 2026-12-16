@@ -4,18 +4,19 @@
 
 A primeira versão funcional proposta reúne o núcleo de diagnóstico da P01
 e a interface de terminal da P02. O objetivo é permitir uma triagem local
-sob demanda. A P00 entrega apenas a fundação para esse trabalho.
+sob demanda. A P00 preparou o pacote e a P01 disponibiliza a consulta via
+Python. A interface de terminal continua planejada para a P02.
 
 Interface gráfica, monitoramento contínuo, histórico, exportação de
 relatórios e distribuição de executáveis ficam fora desse recorte.
 
-## Requisitos funcionais propostos
+## Requisitos funcionais
 
 | ID | Comportamento esperado | Critério de aceitação |
 | --- | --- | --- |
-| RF01 | Iniciar uma consulta local pelo terminal. | O usuário solicita o diagnóstico e recebe um resumo no próprio terminal. |
-| RF02 | Resumir sistema operacional, processador, memória e armazenamento. | Cada item disponível aparece identificado, com unidade quando aplicável. |
-| RF03 | Preservar resultados parciais. | Se uma consulta falhar, o resumo indica a indisponibilidade e mostra os demais resultados obtidos. |
+| RF01 | Iniciar uma consulta local pelo terminal na P02. | O usuário solicita o diagnóstico e recebe um resumo no próprio terminal. |
+| RF02 | Consultar sistema, processador, memória e armazenamento na P01. | Uma chamada Python retorna os quatro resultados, com unidades explícitas e o início da coleta em UTC. |
+| RF03 | Preservar resultados parciais na P01. | O relatório separa acesso negado, informação ausente e erro operacional, mantendo as demais medições. |
 
 ## Requisitos não funcionais
 
@@ -30,12 +31,33 @@ relatórios e distribuição de executáveis ficam fora desse recorte.
 - **RNF05 — Manutenção.** Usar UTF-8, nomes técnicos em inglês e
   documentação principal em português. Validar testes, lint e formatação.
 
-## Restrições técnicas da P00
+## Critérios técnicos da P01
+
+- Usar o psutil como única dependência de execução e manter as consultas
+  independentes da apresentação. Importar o pacote não inicia leituras.
+- Medir CPU global por 100 ms e representar frequência em MHz, atividade
+  em segundos, capacidade em bytes e utilização em porcentagem. Preservar
+  zeros medidos e usar `None` para medições indisponíveis.
+- Usar memória disponível conforme `virtual_memory().available`.
+- Consultar espaço apenas após classificar o volume como local adequado.
+  Omitir volumes de tipo incerto e registrar a limitação. Preservar o
+  restante da consulta em caso de acesso negado.
+- Não expor hostname, conta, caminhos pessoais, números de série ou texto
+  bruto de exceções. A identificação de volumes vale por consulta.
+- Não inferir saúde física do armazenamento a partir de sua utilização.
+- Simular consultas nos testes unitários. Executar a integração local em
+  leitura separadamente, divulgando somente o estado de cada coleta.
+- Configurar a CI em Windows e Ubuntu para Python 3.11, 3.12, 3.13 e 3.14
+  em pull requests para `main` e pushes nessa branch.
+
+Os [campos e limites de cada coletor](architecture.md) detalham esses critérios.
+
+## Fundação e compatibilidade
 
 - Declarar Python 3.11 como versão mínima no `pyproject.toml`. Essa
   declaração orienta a instalação e o lint. A evidência de execução local
   limita-se ao Python 3.14.6 no Windows.
-- Manter o pacote em `src/pc_diagnostic/`, sem dependências de execução.
+- Manter o pacote em `src/pc_diagnostic/`.
   Usar pytest e Ruff no ambiente virtual de desenvolvimento.
 - Permitir a instalação editável e a importação do pacote sem iniciar
   consultas ao sistema, acesso à rede ou interfaces.

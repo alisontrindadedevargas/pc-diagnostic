@@ -1,53 +1,161 @@
 # Arquitetura
 
-## Fundação implementada na P00
+## Execução sob demanda
 
-O código do pacote fica em `src/pc_diagnostic/` e os testes ficam em
-`tests/`. Essa separação ajuda a detectar erros de empacotamento. O teste
-importa `pc_diagnostic` após a instalação editável, sem acrescentar `src/`
-ao caminho de busca do Python por configuração do pytest.
+A função `pc_diagnostic.services.diagnostic.run_diagnostic()` importa os
+coletores ao ser chamada, registra o início em UTC e consulta sistema,
+CPU, memória e armazenamento, em sequência. Cada chamada cria um
+`DiagnosticReport` independente. Importar o pacote ou a função não carrega
+as sondas do psutil nem inicia a consulta.
 
-O `pyproject.toml` concentra os metadados, a descoberta de pacotes pelo
-setuptools e as regras do pytest e do Ruff. O extra `dev` permite instalar
-as ferramentas de qualidade separadamente do pacote de execução. O uso de
-um único programa para lint e formatação reduz a configuração necessária.
+| Componente | Responsabilidade |
+| --- | --- |
+| `models.py` | Define dataclasses imutáveis para dados e ocorrências. |
+| `collectors/` | Isola leituras do sistema e diferenças entre plataformas. |
+| `collectors/_read.py` | Classifica falhas esperadas de consultas individuais e de coletores. |
+| `services/diagnostic.py` | Reúne os resultados e as ocorrências em memória. |
 
-## Fluxo proposto para o diagnóstico
+A futura camada de apresentação poderá traduzir as mensagens pelo código
+e converter bytes para GB ou GiB. A P01 não inclui interfaces de usuário.
 
-O usuário inicia uma consulta pela interface. Um serviço solicita os dados
-aos coletores e devolve um resultado que a interface apresenta. Cada
-responsabilidade terá um módulo quando surgir a primeira função que o exija.
+## Dados e unidades
 
-| Responsabilidade | Módulo previsto | Limite |
-| --- | --- | --- |
-| Coleta | `collectors` | Consultar recursos locais e identificar falhas específicas do sistema operacional. |
-| Representação | `models` | Descrever valores, unidades e motivos de indisponibilidade sem definir a aparência da saída. |
-| Coordenação | `services` | Reunir resultados parciais e aplicar as mesmas regras para todas as interfaces. |
-| Apresentação | `cli` e futura interface gráfica | Receber a solicitação e exibir o resultado sem consultar o sistema diretamente. |
+| Modelo | Campos e interpretação |
+| --- | --- |
+| `SystemInfo` | `name`, `version`, `architecture` e `uptime_seconds` em segundos inteiros desde a inicialização. |
+| `CpuInfo` | `model`, `physical_cores`, `logical_processors`, `frequency_mhz` em MHz e `usage_percent` global de 0 a 100. |
+| `MemoryInfo` | `total_bytes`, `available_bytes` e `usage_percent` da memória física. |
+| `StorageVolume` | `volume_id`, `filesystem`, `total_bytes`, `used_bytes`, `available_bytes` e `usage_percent`. |
+| `DiagnosticIssue` | `field` identifica a consulta, `kind` classifica a ocorrência e `message` fornece uma mensagem fixa. |
+| `DiagnosticReport` | `collected_at` em UTC, `system`, `cpu`, `memory`, `storage` e `issues`. |
 
-Por exemplo, se o sistema negar acesso a um volume, o serviço poderá manter
-os dados de memória e indicar a falha apenas para aquele volume. As duas
-interfaces poderão exibir o mesmo resultado sem duplicar regras de coleta.
+### Sistema e CPU
 
-## Privacidade
+No Windows, a versão vem de `sys.getwindowsversion().platform_version` e
+o modelo da CPU vem da leitura de `ProcessorNameString` no registro. No
+Linux, o núcleo usa a parte numérica da versão do kernel e o campo
+`model name` de `/proc/cpuinfo`, quando disponível. A arquitetura é a da
+plataforma do Python, que pode diferir da arquitetura nativa em emulação.
+A estimativa de atividade usa a diferença entre o relógio e o instante de
+boot. Se a diferença for negativa ou se o psutil indicar a ausência de
+`btime` no Linux, somente o tempo de atividade fica indisponível. O
+tratamento dessa falha específica fica restrito a `boot_time()`. Outros
+erros de programação continuam a se propagar.
 
-- A importação do pacote deve ser livre de coleta. O diagnóstico dependerá
-  de uma solicitação explícita do usuário.
-- Cada coletor deverá buscar apenas os campos necessários. Nomes de usuário,
-  números de série e caminhos pessoais ficam fora do resumo inicial.
-- O processamento inicial será local e em memória, sem telemetria,
-  transmissão externa ou gravação automática de resultados.
-- Mensagens de erro deverão explicar a causa útil para a triagem sem
-  reproduzir dados pessoais presentes em exceções do sistema.
+A amostra global de [CPU](https://psutil.readthedocs.io/stable/#psutil.cpu_percent)
+usa `interval=0.1`. O intervalo positivo compara duas leituras em uma chamada,
+evita o zero inicial sem referência da chamada não bloqueante e mantém a
+espera curta. É uma amostra pontual. A frequência pode ser nominal no
+Windows e variar no Linux. Uma frequência ausente ou não positiva é
+indisponível. Um uso medido de 0% é válido.
 
-## Compatibilidade entre sistemas operacionais
+### Memória e capacidade dos volumes
 
-As diferenças entre plataformas ficarão nos coletores. A preferência será
-por recursos da biblioteca padrão quando fornecerem os dados necessários.
-Uma implementação específica poderá ser usada quando uma plataforma exigir
-outra forma de consulta.
+A [memória disponível](https://psutil.readthedocs.io/stable/#psutil.virtual_memory)
+é a estimativa do psutil para aplicações, incluindo memória recuperável.
+A coleta usa `total`, `available` e `percent` da mesma leitura, sem recorrer
+a `free` nem armazenar uma segunda estimativa de memória usada.
 
-Os serviços deverão distinguir recurso ausente, acesso negado e valor
-medido. Uma métrica indisponível nunca deverá aparecer como zero. A
-estratégia de testes prevê simular essas situações nos serviços e validar
-as consultas reais em cada sistema antes de declarar suporte.
+Para cada volume aceito, [disk_usage](https://psutil.readthedocs.io/stable/#psutil.disk_usage)
+fornece os valores de `total`, `used`, `free` e `percent`. O espaço disponível
+pode excluir blocos reservados no Linux, por isso o percentual da biblioteca
+é preservado. **Ocupação e capacidade não determinam a saúde física.**
+Não há SMART, testes de escrita, benchmarks ou varreduras de superfície.
+
+As consultas nativas são síncronas. Um dispositivo com falha pode atrasar
+ou bloquear a resposta, inclusive durante a classificação do volume.
+Não há limite garantido para a duração total do diagnóstico. O tratamento
+de resultados parciais só atua depois que a operação retorna ou falha.
+Antes de oferecer uma interface gráfica a usuários finais, será necessário
+avaliar o isolamento dessas operações para manter a interface responsiva.
+
+## Seleção conservadora de volumes
+
+- **Windows.** A enumeração começa pelas letras de unidade. Somente
+  [unidades classificadas como fixas](https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getdrivetypew)
+  passam à leitura do tipo de sistema de arquivos, sem requisitar rótulo ou
+  número de série. São aceitos NTFS, ReFS, FAT, FAT32 e exFAT. A filtragem
+  ocorre antes da consulta de espaço. Unidades sem letra ficam de fora.
+  `DRIVE_FIXED` não garante que o dispositivo seja interno. Um driver pode
+  apresentar um disco externo como fixo. As três funções Win32 têm tipos
+  de parâmetros e retorno explícitos. Se a máscara de unidades ou a leitura
+  do sistema de arquivos retornar zero, o coletor consulta o último erro.
+  Os códigos 21 e 31 indicam falha do dispositivo, mesmo que o Python os
+  converta em `PermissionError`.
+- **Linux.** A seleção considera a tabela completa de montagens visíveis ao
+  processo, inclusive montagens de rede e virtuais. A política é omitir
+  medições incertas e preservar os demais resultados.
+- **Outras plataformas.** A seleção de volumes fica indisponível.
+  A P01 prevê Windows e Linux. Os testes simulados não certificam o
+  funcionamento em hardware de outras plataformas.
+
+### Como o Linux identifica e mede volumes
+
+1. O coletor lê [mountinfo](https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html)
+   em `/proc/self` antes de filtrar. Duas entradas no mesmo ponto tornam
+   esse ponto ambíguo. A verificação dos ancestrais também exclui caminhos
+   sob montagens rejeitadas, encobertas ou com parentesco inconsistente.
+   Uma raiz em tmpfs ou rootfs pode ser atravessada, mas não é medida.
+2. O filtro aceita ext2/3/4, XFS, Btrfs, VFAT, exFAT e NTFS3. Exige
+   dispositivo reconhecido, topologia ATA ou NVMe em PCI, mídia não
+   removível e correspondência entre o número de dispositivo
+   `major:minor` da montagem e o informado por sysfs.
+3. Antes da abertura, o coletor confere novamente a tabela. Abre o
+   diretório com `O_PATH` e `O_NOFOLLOW`, sem pedir leitura de seu conteúdo.
+   Confere o `mnt_id` em [fdinfo](https://man7.org/linux/man-pages/man5/proc_pid_fdinfo.5.html),
+   a tabela e o `st_dev` do descritor. Uma divergência impede a medição.
+4. A consulta usa o mesmo descritor, fechado mesmo em caso de erro.
+   No Linux, o psutil 7.2.2 delega a medição a `os.statvfs`, que aceita um
+   descritor. Essa integração precisa ser reavaliada ao atualizar o psutil.
+5. Montagens elegíveis do mesmo `major:minor` formam um único volume. Se
+   uma tentativa falhar, a ocorrência é mantida e a próxima alternativa
+   segura é verificada. A primeira medição válida encerra as tentativas.
+
+Essa estratégia reduz o risco de consultar outra montagem após uma
+substituição. Ainda há uma janela entre a verificação e a abertura do
+caminho. As leituras da tabela e de sysfs não são atômicas. Alterações
+detectadas, inclusive em montagens sem relação direta com a consulta,
+podem fazer o coletor deixar métricas indisponíveis.
+
+O filtro pode excluir volumes locais legítimos em LVM, RAID por software,
+discos criptografados, VirtIO, eMMC, ZFS, dispositivos USB, subvolumes com
+numeração distinta ou contêineres com raiz em overlay. Restrições de
+acesso a procfs ou sysfs também podem impedir a medição.
+
+## Falhas parciais e privacidade
+
+`None` indica falta de medição. Uma falha na leitura de memória pode deixar
+a seção inteira ausente. Se a enumeração de volumes falha, `storage` vale
+`None`. Se termina sem volume elegível, o resultado é uma tupla vazia com
+uma ocorrência. Um volume identificado cujo uso é inacessível preserva
+o tipo e o identificador, com as métricas ausentes. Classificações
+inconclusivas geram uma ocorrência e impedem a leitura do espaço.
+
+| Código | Interpretação |
+| --- | --- |
+| `access_denied` | A permissão de leitura foi negada. |
+| `unavailable` | Informação ausente, consulta sem implementação ou classificação inconclusiva. |
+| `operational_error` | Outra falha operacional do sistema ou do psutil. |
+
+A função comum de leitura captura exceções específicas, mantém os campos
+já obtidos e deixa erros de programação propagarem. Os nomes de campo
+são internos e as mensagens não reproduzem as exceções originais.
+
+Os identificadores `volume_1`, `volume_2` e seguintes só têm significado
+na consulta atual. Caminhos de montagem são usados internamente para
+consultar espaço. Não entram no resultado, assim como hostname, usuários,
+rótulos, números de série ou identificadores de dispositivo. Não há
+telemetria, transmissão ou gravação automática dos dados.
+
+## Empacotamento e testes
+
+O layout `src` e o modo `importlib` do pytest exercitam a instalação do
+pacote. O `pyproject.toml` concentra configuração, dependências e descoberta
+de pacotes. O extra `dev` reúne pytest e Ruff. A suíte simula as consultas
+explícitas dos coletores com dados sintéticos e substituições limitadas a
+cada teste. O psutil pode inicializar contadores internos de CPU ao ser
+importado pelos testes. A suíte não usa esses valores como resultados do
+diagnóstico nem os divulga. O teste da importação pública usa um
+interpretador isolado e verifica que nem os coletores nem o psutil foram
+carregados. A integração real de leitura é executada separadamente,
+conforme o [README](../README.md).
