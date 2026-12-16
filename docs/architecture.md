@@ -4,7 +4,7 @@
 
 A função `pc_diagnostic.services.diagnostic.run_diagnostic()` importa os
 coletores ao ser chamada, registra o início em UTC e consulta sistema,
-CPU, memória e armazenamento, em sequência. Cada chamada cria um
+CPU, memória e, por padrão, armazenamento, em sequência. Cada chamada cria um
 `DiagnosticReport` independente. Importar o pacote ou a função não carrega
 as sondas do psutil nem inicia a consulta.
 
@@ -14,9 +14,32 @@ as sondas do psutil nem inicia a consulta.
 | `collectors/` | Isola leituras do sistema e diferenças entre plataformas. |
 | `collectors/_read.py` | Classifica falhas esperadas de consultas individuais e de coletores. |
 | `services/diagnostic.py` | Reúne os resultados e as ocorrências em memória. |
+| `cli/main.py` | Interpreta os argumentos, obtém as versões e executa o serviço. |
+| `cli/formatter.py` | Recebe o relatório e as versões para produzir texto em português. |
 
-A futura camada de apresentação poderá traduzir as mensagens pelo código
-e converter bytes para GB ou GiB. A P01 não inclui interfaces de usuário.
+## Interface de terminal
+
+O script `pc-diagnostic` registrado no `pyproject.toml` e o módulo
+`python -m pc_diagnostic` chamam a mesma função. O argparse processa as
+opções antes da coleta. Ajuda e versão não carregam os coletores. A versão
+do projeto vem de `importlib.metadata` e a do interpretador vem de
+`sys.version_info`. A CLI não acessa os coletores diretamente.
+
+O aviso de leitura é enviado a `stderr` antes do diagnóstico. O relatório
+segue em `stdout`, sem ANSI. Os fluxos redirecionados usam UTF-8.
+O formatador não consulta o hardware. Ele converte bytes para GiB
+dividindo por 2 elevado a 30, com duas casas decimais. Valores positivos
+abaixo de 0,01 GiB aparecem como `< 0,01 GiB`. Os percentuais vêm do
+relatório e o horário é apresentado em UTC.
+
+As ocorrências são traduzidas por campo e tipo. Repetições idênticas
+aparecem uma vez com sua contagem. A tupla original é preservada. A CLI
+usa nomes conhecidos para os campos e evita reproduzir texto de exceções,
+argumentos inválidos ou identificadores internos arbitrários.
+
+O código 0 indica relatório produzido, ajuda ou versão. Falhas fatais
+conhecidas retornam 1 e argumentos inválidos retornam 2. Erros de
+programação inesperados continuam a se propagar.
 
 ## Dados e unidades
 
@@ -25,9 +48,9 @@ e converter bytes para GB ou GiB. A P01 não inclui interfaces de usuário.
 | `SystemInfo` | `name`, `version`, `architecture` e `uptime_seconds` em segundos inteiros desde a inicialização. |
 | `CpuInfo` | `model`, `physical_cores`, `logical_processors`, `frequency_mhz` em MHz e `usage_percent` global de 0 a 100. |
 | `MemoryInfo` | `total_bytes`, `available_bytes` e `usage_percent` da memória física. |
-| `StorageVolume` | `volume_id`, `filesystem`, `total_bytes`, `used_bytes`, `available_bytes` e `usage_percent`. |
+| `StorageVolume` | `volume_id`, `filesystem`, `total_bytes`, `used_bytes`, `available_bytes`, `usage_percent` e `display_label` opcional. |
 | `DiagnosticIssue` | `field` identifica a consulta, `kind` classifica a ocorrência e `message` fornece uma mensagem fixa. |
-| `DiagnosticReport` | `collected_at` em UTC, `system`, `cpu`, `memory`, `storage` e `issues`. |
+| `DiagnosticReport` | `collected_at` em UTC, `system`, `cpu`, `memory`, `storage`, `issues` e `storage_skipped`. |
 
 ### Sistema e CPU
 
@@ -124,6 +147,19 @@ acesso a procfs ou sysfs também podem impedir a medição.
 
 ## Falhas parciais e privacidade
 
+O parâmetro nomeado `skip_storage` é falso por padrão. Quando a CLI recebe
+`--skip-storage`, o serviço não importa nem chama o coletor de armazenamento
+nessa execução. A decisão do usuário não gera uma ocorrência de falha.
+Os novos campos foram acrescentados ao final dos modelos, com valores
+padrão, para manter as chamadas existentes.
+
+| `storage_skipped` | `storage` | Significado |
+| --- | --- | --- |
+| `True` | `None` | Omissão intencional. Outras seções ainda podem apresentar falhas. |
+| `False` | `None` | Enumeração indisponível ou falha na coleta. |
+| `False` | `()` | Enumeração concluída sem volume elegível. |
+| `False` | Tupla com volumes | Medições completas ou parciais, com ocorrências quando aplicável. |
+
 `None` indica falta de medição. Uma falha na leitura de memória pode deixar
 a seção inteira ausente. Se a enumeração de volumes falha, `storage` vale
 `None`. Se termina sem volume elegível, o resultado é uma tupla vazia com
@@ -142,7 +178,11 @@ já obtidos e deixa erros de programação propagarem. Os nomes de campo
 são internos e as mensagens não reproduzem as exceções originais.
 
 Os identificadores `volume_1`, `volume_2` e seguintes só têm significado
-na consulta atual. Caminhos de montagem são usados internamente para
+na consulta atual. No Windows, o coletor forma `display_label` somente
+com a letra da unidade e dois-pontos, como `C:`. O modelo rejeita outros
+formatos. Essa indicação não participa da igualdade nem da representação
+de depuração do volume. No Linux, o campo permanece `None` e a CLI mostra
+apenas o número sequencial do volume. Caminhos de montagem são usados internamente para
 consultar espaço. Não entram no resultado, assim como hostname, usuários,
 rótulos, números de série ou identificadores de dispositivo. Não há
 telemetria, transmissão ou gravação automática dos dados.

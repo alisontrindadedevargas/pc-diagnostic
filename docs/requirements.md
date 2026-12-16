@@ -2,10 +2,10 @@
 
 ## Escopo da versão inicial
 
-A primeira versão funcional proposta reúne o núcleo de diagnóstico da P01
+A primeira versão funcional reúne o núcleo de diagnóstico da P01
 e a interface de terminal da P02. O objetivo é permitir uma triagem local
 sob demanda. A P00 preparou o pacote e a P01 disponibiliza a consulta via
-Python. A interface de terminal continua planejada para a P02.
+Python. A P02 acrescenta a interface de terminal em português.
 
 Interface gráfica, monitoramento contínuo, histórico, exportação de
 relatórios e distribuição de executáveis ficam fora desse recorte.
@@ -14,9 +14,11 @@ relatórios e distribuição de executáveis ficam fora desse recorte.
 
 | ID | Comportamento esperado | Critério de aceitação |
 | --- | --- | --- |
-| RF01 | Iniciar uma consulta local pelo terminal na P02. | O usuário solicita o diagnóstico e recebe um resumo no próprio terminal. |
+| RF01 | Iniciar uma consulta local pelo terminal na P02. | O comando instalado e o módulo Python apresentam o mesmo relatório em português. |
 | RF02 | Consultar sistema, processador, memória e armazenamento na P01. | Uma chamada Python retorna os quatro resultados, com unidades explícitas e o início da coleta em UTC. |
 | RF03 | Preservar resultados parciais na P01. | O relatório separa acesso negado, informação ausente e erro operacional, mantendo as demais medições. |
+| RF04 | Permitir omissão do armazenamento. | `--skip-storage` mantém as outras consultas e identifica a omissão sem iniciar a coleta de volumes. |
+| RF05 | Consultar a ajuda e a versão instalada. | `--help` e `--version` funcionam sem carregar coletores. |
 
 ## Requisitos não funcionais
 
@@ -51,6 +53,22 @@ relatórios e distribuição de executáveis ficam fora desse recorte.
   em pull requests para `main` e pushes nessa branch.
 
 Os [campos e limites de cada coletor](architecture.md) detalham esses critérios.
+
+## Critérios técnicos da P02
+
+- Utilizar argparse e os metadados da instalação, sem dependências novas.
+  Aceitar `pc-diagnostic` e `python -m pc_diagnostic` com as mesmas opções.
+- Avisar em `stderr` antes da consulta sobre o modo de leitura e o risco de
+  bloqueio do armazenamento quando ativo. Produzir texto em `stdout` sem
+  sequências ANSI e permitir redirecionamento.
+- Apresentar coleta em UTC, tempo de atividade, versões, CPU, memória,
+  volumes e ocorrências. Exibir capacidades em GiB e manter os percentuais
+  fornecidos. Exibir `Indisponível` para dados ausentes e preservar zeros.
+- Usar no máximo a letra da unidade no Windows e identificação genérica no
+  Linux. Agrupar ocorrências iguais sem alterar o relatório.
+- Retornar 0 para relatório completo, parcial, com omissão, ajuda ou versão,
+  1 para falha fatal e 2 para argumentos inválidos. Evitar mensagens que
+  reproduzam dados sensíveis.
 
 ## Fundação e compatibilidade
 

@@ -1,6 +1,7 @@
 """Immutable results of a single local diagnostic run."""
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
 
@@ -37,6 +38,14 @@ class StorageVolume:
     used_bytes: int | None = None
     available_bytes: int | None = None
     usage_percent: float | None = None
+    # A drive letter is a presentation hint, not part of the volume identity.
+    display_label: str | None = field(default=None, compare=False, repr=False)
+
+    def __post_init__(self) -> None:
+        if self.display_label is not None and not re.fullmatch(
+            r"[A-Z]:", self.display_label
+        ):
+            raise ValueError("Expected a drive letter only")
 
 
 class IssueKind(StrEnum):
@@ -67,3 +76,4 @@ class DiagnosticReport:
     memory: MemoryInfo | None
     storage: tuple[StorageVolume, ...] | None
     issues: tuple[DiagnosticIssue, ...]
+    storage_skipped: bool = False
