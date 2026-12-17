@@ -54,6 +54,14 @@ def preview(window, report):
     return page
 
 
+def test_windows_build_in_system_card_and_pdf(window, sample_report):
+    info = replace(sample_report.system, version="10.0.12345")
+    page = preview(window, replace(sample_report, system=info))
+    assert window.system.values["Versão"].text() == info.version
+    assert ("Versão", info.version) in page.results.get(Topic.GENERAL).tables[0].rows
+    assert info.version in page.document.getAllText(0).text()
+
+
 def test_empty_and_responsive(window, app):
     page = window.reports
     assert window.tabs.tabText(5) == "Relatórios"

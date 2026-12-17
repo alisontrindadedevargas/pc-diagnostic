@@ -483,9 +483,30 @@ programação inesperados continuam a se propagar.
 
 ### Sistema e CPU
 
-No Windows, a versão vem de `sys.getwindowsversion().platform_version` e
-o modelo da CPU vem da leitura de `ProcessorNameString` no registro. No
-Linux, o núcleo usa a parte numérica da versão do kernel e o campo
+No Windows, o coletor forma `major.minor.build` com três
+[valores do Registro mapeados pela Microsoft](https://learn.microsoft.com/fslogix/reference-configuration-settings#fslogix-custom-variables)
+em `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`. A consulta usa
+`winreg` com permissão mínima `KEY_QUERY_VALUE`. O sinalizador
+[`KEY_WOW64_64KEY`](https://learn.microsoft.com/windows/win32/winprog64/accessing-an-alternate-registry-view)
+seleciona a visão de 64 bits mesmo com Python de 32 bits. O Windows de
+32 bits ignora esse sinalizador.
+
+`CurrentMajorVersionNumber` e `CurrentMinorVersionNumber` devem ser
+`REG_DWORD`. Para `CurrentBuildNumber`, o coletor aceita `REG_SZ` decimal
+ASCII sem zeros à esquerda. Os componentes devem caber em 32 bits sem
+sinal e somente o segundo pode ser zero. A versão não inclui a revisão
+de atualização nem identifica a edição comercial. A leitura depende do
+estado local do Registro, que pode estar incompleto ou desatualizado.
+
+Essa escolha evita iniciar comandos, exigir WMI ou recorrer a
+[`platform_version`](https://docs.python.org/3/library/sys.html#sys.getwindowsversion),
+que pode refletir a versão de `kernel32.dll`. Se a consulta falhar ou os
+valores forem inválidos, `version` fica indisponível e a ocorrência
+`system.version` preserva a categoria da falha. Arquitetura e tempo de
+atividade continuam independentes.
+
+O modelo da CPU no Windows vem da leitura de `ProcessorNameString` no
+Registro. No Linux, o núcleo usa a parte numérica da versão do kernel e o campo
 `model name` de `/proc/cpuinfo`, quando disponível. A arquitetura é a da
 plataforma do Python, que pode diferir da arquitetura nativa em emulação.
 A estimativa de atividade usa a diferença entre o relógio e o instante de
