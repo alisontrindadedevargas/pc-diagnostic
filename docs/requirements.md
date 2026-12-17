@@ -4,7 +4,7 @@
 
 A triagem local sob demanda reúne o núcleo de diagnóstico da P01,
 a interface de terminal da P02, a janela opcional da P03, o inventário
-da P04-A e o monitoramento da P04-B.
+da P04-A, o monitoramento da P04-B e os indicadores SMART da P04-C.
 A instalação sem Qt deve manter a consulta Python e os comandos
 de terminal. Consultar o diagnóstico original dispensa o extra de inventário.
 
@@ -124,10 +124,32 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
 - **RF17** — Usar um worker persistente e isolado, sem Qt, rede ou WMI.
   Validar o [protocolo NDJSON](architecture.md#monitoramento-em-tempo-real)
   e limitar o trabalho por evento. Não divulgar exceções ou salvar dados.
-- **RF18** — Impedir sobreposição de qualquer das três coletas. Oferecer
+- **RF18** — Impedir sobreposição entre coletas. Oferecer
   interrupção por botão ou Esc, redimensionamento e fechamento assíncrono.
   Expirar após 10 s sem primeira mensagem ou 5 s de inatividade posterior.
   Preservar o histórico após falha ou interrupção, sem reinício automático.
+
+## Critérios técnicos da P04-C
+
+- **RF19** — Na aba Armazenamento, selecionar explicitamente uma instalação
+  confiável do smartctl. Não pesquisar no PATH nem executar automaticamente.
+  A ausência do programa não pode impedir o uso das demais funcionalidades.
+- **RF20** — Descobrir discos por JSON e consultar somente um dispositivo
+  da descoberta vigente. Rejeitar partições, identificadores arbitrários,
+  combinações de protocolo incompatíveis e argumentos livres.
+- **RF21** — Mostrar identificação, capacidade, firmware, temperatura, horas,
+  ciclos, condição e atributos ATA ou indicadores NVMe. Preservar zeros,
+  ausências e alertas de falha parcial. Não calcular saúde universal em
+  percentual, impor limiar térmico genérico ou truncar desgaste a 100%.
+- **RF22** — Separar estado operacional de condição SMART. Validar versão,
+  estrutura, tipos, limites e máscara de saída. Descartar mensagens brutas,
+  identificadores persistentes e campos fora da projeção autorizada.
+- **RF23** — Executar diretamente com QProcess, sem shell. Impedir operações
+  concorrentes nas quatro abas, limitar cada execução a 30 s, aceitar
+  cancelamento e aguardar a saída assíncrona. Manter o layout em 390 px.
+- **RF24** — Limitar a consulta aos [comandos de leitura](architecture.md#saúde-de-discos-físicos).
+  Não alterar SMART, energia, firmware ou partições, nem iniciar autotestes,
+  varreduras, reparos ou benchmarks. Usar apenas simulações nos testes.
 
 ## Fundação e compatibilidade
 

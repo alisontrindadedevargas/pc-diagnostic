@@ -1,11 +1,15 @@
 """Own one asynchronous child at a time, including shutdown."""
 
 import sys
+from enum import IntEnum
+from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QTimer, Signal
+from PySide6.QtCore import QObject, QProcess, Qt, QTimer, Signal
 
 from pc_diagnostic.inventory import protocol as inventory_protocol
 from pc_diagnostic.monitoring.protocol import Receiver
+from pc_diagnostic.storage_health import commands, parser
+from pc_diagnostic.storage_health.models import Device, Discovery, Operation
 
 from .protocol import MAX_BYTES, decode
 
@@ -19,6 +23,14 @@ SILENT = "Tempo limite de comunicação atingido."
 UNEXPECTED = "O processo foi encerrado inesperadamente."
 STARTUP_MS = 10_000
 INACTIVITY_MS = 5_000
+STORAGE_MS = 30_000
+
+
+class Mode(IntEnum):
+    DIAGNOSTIC = 0
+    INVENTORY = 1
+    MONITORING = 2
+    STORAGE = 3
 
 
 def worker_command(include_storage: bool) -> tuple[str, list[str]]:
@@ -45,35 +57,90 @@ class Controller(QObject):
         super().__init__(parent)
         self.timeout_ms = timeout_ms
         self._process: QProcess | None = None
-        self.inventory = False
-        self.monitoring = False
+        self.mode = Mode.DIAGNOSTIC
+        self._provider = ""
+        self.discovery = Discovery(Operation.ABSENT)
 
     @property
     def active(self) -> bool:
         return self._process is not None
 
+    @property
+    def inventory(self) -> bool:
+        return self.mode == Mode.INVENTORY
+
+    @property
+    def monitoring(self) -> bool:
+        return self.mode == Mode.MONITORING
+
+    @property
+    def storage_health(self) -> bool:
+        return self.mode == Mode.STORAGE
+
     def start(self, include_storage: bool) -> None:
-        self._launch(worker_command(include_storage), include_storage=include_storage)
+        self._launch(
+            worker_command(include_storage),
+            Mode.DIAGNOSTIC,
+            include_storage=include_storage,
+        )
 
     def start_inventory(self) -> None:
-        self._launch(inventory_command(), include_storage=None)
+        self._launch(inventory_command(), Mode.INVENTORY)
 
     def start_monitoring(self) -> None:
-        self._launch(monitoring_command(), include_storage=None, monitoring=True)
+        self._launch(monitoring_command(), Mode.MONITORING)
+
+    def select_provider(self, path: str) -> bool:
+        if self.active:
+            return False
+        self.discovery = Discovery(Operation.ABSENT)
+        try:
+            self._provider = commands.executable(path)
+        except ValueError:
+            self._provider = ""
+        return bool(self._provider)
+
+    def start_storage(self, index: int | None = None) -> Operation | None:
+        if self.active:
+            return None
+        target = None
+        if index is None:
+            self.discovery = Discovery(Operation.ABSENT)
+        elif (
+            type(index) is not int
+            or not 0 <= index < len(self.discovery.devices)
+            or not self.discovery.devices[index].supported
+        ):
+            return Operation.UNSUPPORTED
+        try:
+            if index is None:
+                command = commands.scan_command(self._provider)
+            else:
+                command = commands.query_command(self._provider, self.discovery, index)
+                target = self.discovery.devices[index]
+        except ValueError:
+            self.select_provider("")
+            return Operation.ABSENT
+        self._launch(command, Mode.STORAGE, target=target)
+        return None
 
     def _launch(
         self,
         command: tuple[str, list[str]],
+        mode: Mode,
         *,
-        include_storage: bool | None,
-        monitoring: bool = False,
+        include_storage: bool | None = None,
+        target: Device | None = None,
     ):
         if self.active:
             return
-        self.monitoring = monitoring
-        self.inventory = include_storage is None and not monitoring
+        self.mode = mode
+        self.target = target
         self._limit = inventory_protocol.MAX_BYTES if self.inventory else MAX_BYTES
         process = QProcess(self)
+        if self.storage_health:
+            self._limit = parser.MAX_BYTES
+            process.setWorkingDirectory(str(Path(command[0]).parent))
         self._process = process
         self._include_storage = include_storage
         self._reason = ""
@@ -88,7 +155,7 @@ class Controller(QObject):
         )
         timer = QTimer(process)
         timer.setSingleShot(True)
-        if monitoring:
+        if self.monitoring:
             self._receiver = Receiver()
             self._watchdog = timer
             self._drain = QTimer(process)
@@ -98,7 +165,9 @@ class Controller(QObject):
             timer.start(STARTUP_MS)
         else:
             timer.timeout.connect(lambda: self._stop(process, TIMEOUT))
-            timer.start(self.timeout_ms)
+            if self.storage_health:
+                timer.setTimerType(Qt.TimerType.PreciseTimer)
+            timer.start(STORAGE_MS if self.storage_health else self.timeout_ms)
         self.started.emit()
         process.start(*command)
 
@@ -192,6 +261,12 @@ class Controller(QObject):
         if not reason:
             if status != QProcess.ExitStatus.NormalExit:
                 reason = UNEXPECTED
+            elif self.storage_health:
+                if self.target is None:
+                    self.discovery = parser.discovery(bytes(self._data), code)
+                    report = self.discovery
+                else:
+                    report = parser.result(bytes(self._data), code, self.target)
             elif code != 0:
                 reason = FAILED
             else:
