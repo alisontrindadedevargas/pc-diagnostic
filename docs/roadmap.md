@@ -1,7 +1,7 @@
 # Plano de desenvolvimento
 
-As etapas P00 a P04-A foram integradas à `main`. A P04-B está em revisão
-técnica local. A publicação e as etapas P04-C em diante dependem de autorização.
+As etapas P00 a P04-B foram integradas à `main`. A P04-C está em revisão
+técnica local. A publicação e as etapas P04-D em diante dependem de autorização.
 
 | Etapa | Objetivo | Critério de conclusão proposto |
 | --- | --- | --- |
@@ -11,11 +11,11 @@ técnica local. A publicação e as etapas P04-C em diante dependem de autoriza�
 | P03 — Interface gráfica | Oferecer uma janela PySide6 opcional para o serviço existente. | Validar coleta isolada, interrupção assíncrona, resultados parciais, privacidade e testes gráficos separados na CI. |
 | P04-A — Inventário avançado | Identificar componentes por consulta local explícita. | Validar seleção de propriedades WMI, normalização, privacidade, isolamento e resultados parciais nas duas interfaces. |
 | P04-B — Monitoramento em tempo real | Acompanhar CPU e RAM na janela em sessões sob demanda. | Verificar cadência, estatísticas da sessão, histórico limitado, lacunas, comunicação e encerramento assíncrono. |
-| P04-C — Diagnóstico de armazenamento | Avaliar fontes de informação sobre armazenamento. | Validar as leituras e as limitações de cada fonte. |
+| P04-C — Diagnóstico de armazenamento | Consultar indicadores SMART sob demanda com smartctl opcional. | Validar a descoberta, a seleção, a interpretação ATA e NVMe, a privacidade e o controle do processo com simulações. Reservar a leitura real para validação autorizada separadamente. |
 | P04-D — Sensores avançados | Avaliar sensores disponíveis por plataforma. | Validar permissões, unidades e tratamento de leituras ausentes. |
 | P04-E — Relatórios técnicos | Avaliar geração de relatórios sob demanda. | Definir conteúdo e revisão de privacidade antes da exportação. |
 | P05 — Distribuição e publicação | Preparar artefatos de distribuição e instruções de instalação. | A instalação é verificada em ambiente limpo para cada plataforma anunciada. |
 
-Os [requisitos](requirements.md) orientam as etapas P01 a P04-B.
+Os [requisitos](requirements.md) orientam as etapas P01 a P04-C.
 As responsabilidades previstas para cada parte do código estão descritas
 na [arquitetura](architecture.md).

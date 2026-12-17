@@ -24,6 +24,76 @@ from pc_diagnostic.models import (
 
 
 @pytest.fixture
+def smart_data():
+    """Synthetic smartctl 1.0 documents. No external provider or device."""
+
+    def build(kind="ata", code=0):
+        nvme = kind == "nvme"
+        header = {"json_format_version": [1, 0], "smartctl": {"exit_status": code}}
+        if kind == "scan":
+            return {
+                **header,
+                "devices": [build(key)["device"] for key in ("ata", "nvme")],
+            }
+        doc = {
+            **header,
+            "device": {
+                "name": "/dev/nvme0" if nvme else "/dev/sda",
+                "type": kind,
+                "protocol": "NVMe" if nvme else "ATA",
+            },
+            "model_name": "Demo NVMe 2 TB" if nvme else "Demo SSD SATA 1 TB",
+            "firmware_version": "DEMO.1",
+            "user_capacity": {
+                "bytes": 2_000_000_000_000 if nvme else 1_000_000_000_000
+            },
+            "temperature": {"current": 34},
+            "power_on_time": {"hours": 1250},
+            "power_cycle_count": 86,
+            "smart_status": {"passed": True},
+        }
+        if nvme:
+            doc["smart_status"]["nvme"] = {"value": 0}
+            doc["nvme_smart_health_information_log"] = {
+                "critical_warning": 0,
+                "available_spare": 99,
+                "available_spare_threshold": 10,
+                "percentage_used": 7,
+                "media_errors": 0,
+                "unsafe_shutdowns": 2,
+                "temperature": 34,
+                "power_on_hours": 1250,
+                "power_cycles": 86,
+            }
+        else:
+            doc["smart_support"] = {"available": True, "enabled": True}
+            doc["ata_smart_attributes"] = {
+                "table": [
+                    {
+                        "id": i,
+                        "name": name,
+                        "value": 100,
+                        "worst": 99,
+                        "thresh": threshold,
+                        "raw": {"value": raw},
+                        "when_failed": "",
+                    }
+                    for i, name, threshold, raw in (
+                        (5, "Reallocated_Sector_Ct", 10, 0),
+                        (9, "Power_On_Hours", 0, 1250),
+                        (12, "Power_Cycle_Count", 0, 86),
+                        (194, "Temperature_Celsius", 0, 34),
+                        (197, "Current_Pending_Sector", 0, 0),
+                        (198, "Offline_Uncorrectable", 0, 0),
+                    )
+                ]
+            }
+        return doc
+
+    return build
+
+
+@pytest.fixture
 def sample_report():
     gib = 1024**3
     return DiagnosticReport(

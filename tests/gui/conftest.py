@@ -7,7 +7,12 @@ import pytest
 
 # The optional suite is not collected in a core-only installation.
 collect_ignore = (
-    ["test_desktop.py", "test_inventory.py", "test_monitoring.py"]
+    [
+        "test_desktop.py",
+        "test_inventory.py",
+        "test_monitoring.py",
+        "test_storage_health.py",
+    ]
     if find_spec("PySide6") is None
     else []
 )

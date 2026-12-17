@@ -51,3 +51,4 @@ jobs:
       - run: >-
           python -m pytest tests/gui tests/test_inventory.py tests/test_inventory_protocol.py
           tests/test_monitoring.py tests/test_monitoring_protocol.py
+          tests/test_storage_health.py tests/test_storage_health_parser.py

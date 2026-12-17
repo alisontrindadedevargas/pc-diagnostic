@@ -18,10 +18,11 @@ from PySide6.QtWidgets import (
 
 from pc_diagnostic.models import DiagnosticReport, StorageVolume
 
-from .controller import CANCELLED, Controller
+from .controller import CANCELLED, Controller, Mode
 from .inventory import InventoryPage
 from .monitoring import MonitoringPage
 from .presentation import MISSING, capacity, number, occurrences, partial, uptime
+from .storage_health import StoragePage
 from .theme import icon
 from .widgets import Card, Usage, label, symbol
 
@@ -82,6 +83,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.inventory, "Inventário de hardware")
         self.monitoring = MonitoringPage(self.controller)
         self.tabs.addTab(self.monitoring, "Monitoramento")
+        self.health = StoragePage(self.controller)
+        self.tabs.addTab(self.health, "Armazenamento")
         layout.addWidget(self.tabs)
         page = QWidget()
         page.setObjectName("page")
@@ -155,6 +158,18 @@ class MainWindow(QMainWindow):
         self.scroll.viewport().installEventFilter(self)
         self.action.setFocus()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        narrow = event.size().width() < 540
+        bar = self.tabs.tabBar()
+        if narrow != bool(bar.styleSheet()):
+            self.tabs.setTabText(
+                1, "Inventário" if narrow else "Inventário de hardware"
+            )
+            bar.setStyleSheet(
+                "QTabBar::tab { font-size: 12px; padding: 12px 5px; }" if narrow else ""
+            )
+
     def eventFilter(self, obj, event):
         if event.type() == QEvent.Type.Resize:
             compact = event.size().width() < 860
@@ -185,7 +200,7 @@ class MainWindow(QMainWindow):
 
     def _toggle(self) -> None:
         if self.controller.active:
-            if not self.controller.inventory and not self.controller.monitoring:
+            if self.controller.mode == Mode.DIAGNOSTIC:
                 self.controller.cancel()
         else:
             self.controller.start(self.include_storage.isChecked())
@@ -196,9 +211,11 @@ class MainWindow(QMainWindow):
         self.status.style().polish(self.status)
 
     def _started(self) -> None:
-        active = 2 if self.controller.monitoring else int(self.controller.inventory)
         for index in range(self.tabs.count()):
-            self.tabs.setTabEnabled(index, index == active)
+            self.tabs.setTabEnabled(index, index == self.controller.mode)
+        if self.controller.storage_health:
+            self.health.started()
+            return
         if self.controller.monitoring:
             self.monitoring.started()
             return
@@ -214,6 +231,9 @@ class MainWindow(QMainWindow):
             self.timestamp.setText(f"Resultado anterior • {self._timestamp}")
 
     def _stopping(self, reason: str) -> None:
+        if self.controller.storage_health:
+            self.health.stopping()
+            return
         if self.controller.monitoring:
             self.monitoring.stopping(reason)
             return
@@ -229,6 +249,9 @@ class MainWindow(QMainWindow):
             return
         for index in range(self.tabs.count()):
             self.tabs.setTabEnabled(index, True)
+        if self.controller.storage_health:
+            self.health.completed(report, reason)
+            return
         if self.controller.monitoring:
             self.monitoring.completed(reason)
             return

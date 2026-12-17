@@ -163,7 +163,7 @@ placeholders e padrões de risco. O slot aceita apenas formatos conhecidos.
 Essas regras conservadoras podem omitir dados legítimos e não garantem
 a identificação de todo texto arbitrário inserido por um fabricante.
 
-As três abas usam o mesmo controlador. As abas inativas ficam indisponíveis
+As quatro abas usam o mesmo controlador. As abas inativas ficam indisponíveis
 durante a coleta. O inventário inicia `sys.executable -I -m pc_diagnostic.inventory.worker`
 sem processos auxiliares. Cancelamento, timeout de 60 s, verificação da
 identidade de callbacks e fechamento seguem o ciclo de vida da P03.
@@ -247,6 +247,131 @@ ou falhar. A primeira amostra válida da próxima execução cria uma nova
 sessão com extremos próprios. Se a partida falhar, o resultado anterior
 permanece identificado. Fechar a aplicação descarta o histórico.
 
+## Saúde de discos físicos
+
+A aba Armazenamento é independente do diagnóstico de espaço por volume.
+O pacote `storage_health` não usa Qt. `models.py` define resultados imutáveis,
+`commands.py` limita a seleção e os argumentos, `parser.py` valida e projeta
+o JSON e `assessment.py` combina sinais de saúde e de coleta. A tela em
+`gui/storage_health.py` recebe os resultados pelo controlador compartilhado.
+
+### Provedor e descoberta
+
+O usuário escolhe o smartctl por caminho absoluto no computador local.
+O caminho é revalidado antes de cada execução. O programa exige um arquivo
+executável chamado `smartctl.exe` no Windows ou `smartctl` no Linux. Recusa
+caminhos relativos, UNC, travessia e redirecionamento para outro caminho.
+Não busca executáveis no diretório corrente nem no PATH. A escolha permanece
+em memória e não verifica assinatura, procedência ou substituição do arquivo
+por outro no mesmo local. Use uma instalação confiável em disco local.
+
+Os argumentos seguem o [manual do smartctl](https://man.archlinux.org/man/smartctl.8).
+O identificador final vem da lista de descoberta atual.
+
+| Ação | Argumentos fixos e destino |
+| --- | --- |
+| Descobrir | `-j --scan` |
+| ATA | `-j -q noserial -i -H -A -d ata -n standby DISCO` |
+| SAT | `-j -q noserial -i -H -A -d sat -n standby DISCO` |
+| NVMe | `-j -q noserial -i -H -A -d nvme DISCO` |
+
+A descoberta não solicita abertura explícita dos discos com `--scan-open`.
+O [código do smartctl](https://github.com/smartmontools/smartmontools/blob/main/src/smartctl.cpp)
+fornece nome, tipo e protocolo. O leitor aceita até 32 combinações distintas,
+sem usar o número de série. Reconhece endereços inteiros `/dev/sd...`,
+`/dev/hd...` e `/dev/pdN` para ATA ou SAT e controladores `/dev/nvmeN`
+para NVMe. No Windows também admite os primeiros formatos quando o provedor
+reporta NVMe. Um dispositivo SCSI reconhecido pode ser listado sem consulta.
+Partições, letras de unidade, namespaces específicos, RAID, variantes de
+tipo com parâmetros e endereços desconhecidos ficam fora da seleção.
+O filtro conservador pode omitir discos legítimos. A ponte USB deve expor
+um tipo compatível e encaminhar os comandos. Não há tentativa alternativa.
+
+Trocar o programa ou iniciar nova descoberta invalida a lista. O controlador
+aceita apenas o índice de uma entrada válida. A resposta de uma leitura
+deve identificar o mesmo endereço, tipo e protocolo. Uma falha de abertura
+pode não conter identificação. Um endereço reutilizado por outro disco do
+mesmo tipo após desconexão não pode ser distinguido de forma confiável.
+
+### Execução e privacidade
+
+O controlador usa um modo ativo entre quatro e inicia diretamente o
+executável com QProcess, usando a pasta do programa como diretório de
+trabalho. Não há shell, processo intermediário, serviço ou elevação.
+O botão Cancelar, Esc, o fechamento e o temporizador de 30 s solicitam
+a interrupção. Até a saída confirmada ou a falha de partida, o controlador
+recusa uma nova coleta. Eventos de processos antigos são descartados.
+O sistema pode atrasar a conclusão de uma chamada de dispositivo.
+Uma tentativa sem leitura mantém o painel anterior marcado como histórico.
+
+Em ATA e SAT, `-n standby` pede que o smartctl pare diante de repouso
+detectado. Falta de suporte à verificação de energia, abertura, detecção
+e comportamento do adaptador podem despertar o disco. A opção não é usada
+para NVMe. Nenhum tipo é consultado novamente de forma automática.
+Uma leitura pode representar risco para um disco fisicamente defeituoso.
+
+O limite de stdout é 256 KiB por operação. O JSON UTF-8 deve ter
+`json_format_version` igual a `[1, 0]` e `smartctl.exit_status` inteiro
+igual ao código do processo. O leitor rejeita chaves repetidas, números
+não finitos e estruturas inválidas. Limita profundidade a 12, valores a
+8.192 nós, listas e objetos a 256 entradas, chaves a 128 caracteres,
+textos a 1.024 e inteiros em módulo a 2¹²⁸ − 1. Métricas fora do domínio
+ficam ausentes. Uma resposta inválida não substitui a leitura anterior.
+
+O provedor deve aceitar `-q noserial`. A aplicação aplica também uma projeção
+explícita. Não reproduz stderr, mensagens, JSON bruto, argv, caminhos pessoais,
+hostname, série, WWN, EUI-64 ou NGUID. Somente modelo e firmware passam pelos
+filtros de texto, com alfabeto restrito e limites de 64 e 24 caracteres.
+Esses filtros podem suprimir rótulos legítimos e não autenticam texto arbitrário
+fornecido por um programa adulterado. A aplicação não grava medições, não
+transmite dados e não baixa componentes.
+
+### Interpretação
+
+A consulta separa a conclusão operacional da condição do dispositivo.
+Os bits são combináveis. Zero não substitui um campo ausente.
+
+| Bit de saída | Tratamento |
+| --- | --- |
+| 0 | Opções recusadas ou não suportadas. |
+| 1 | Dispositivo indisponível, inclusive por possível repouso ou falha de identificação. |
+| 2 | Consulta parcial por falha de comando ou integridade. |
+| 3 | Falha SMART, inclusive aviso crítico NVMe. |
+| 4 | Em ATA, atributo de pré-falha no limite ou abaixo dele. |
+| 5 | Em ATA, atributo já atingiu o limite anteriormente. |
+| 6 e 7 | Em ATA, registros de erros ou de autotestes anteriores. Nenhum teste é iniciado. |
+
+Mensagens conhecidas de acesso negado no JSON permitem indicar permissão
+insuficiente. A classificação depende do texto e do idioma do provedor.
+SMART desativado ou indisponível não é habilitado pela aplicação. Os bits
+altos específicos de ATA tornam a consulta NVMe inconclusiva sem atribuir
+a eles a semântica ATA.
+
+Em [ATA](https://github.com/smartmontools/smartmontools/blob/main/src/ataprint.cpp),
+a tabela aceita até 64 atributos com IDs distintos. O painel apresenta valor
+normalizado, pior valor, limite, bruto numérico e falha atual ou anterior.
+Os nomes exibidos vêm de uma lista local por ID e correspondência exata.
+Somente pares compatíveis destacam setores realocados (5), pendentes (197)
+e incorrigíveis (198). Um bruto positivo nesses pares pede atenção e
+confirmação pelo fabricante. Não há conversão em porcentagem de saúde.
+
+Em [NVMe](https://github.com/smartmontools/smartmontools/blob/main/src/nvmeprint.cpp),
+consideram-se os avisos críticos do estado e do log, combinados por OU
+para preservar sinais divergentes. O painel mostra reserva e limite,
+erros de mídia e integridade, desligamentos inseguros e desgaste informado.
+Pela [definição do log NVMe](https://learn.microsoft.com/windows/win32/api/nvme/ns-nvme-nvme_health_info_log),
+100% representa o consumo da resistência estimada pelo fabricante. Valores
+acima de 100% são possíveis e 255 representa mais de 254%. Esse indicador
+isolado não comprova falha. A capacidade vem de `user_capacity.bytes` ou,
+na ausência desse valor em NVMe, de `nvme_total_capacity`.
+
+Falha SMART, falha atual de atributo ou aviso crítico têm prioridade mesmo
+com coleta parcial. Ocorrências anteriores, reserva baixa, erros de mídia e
+desgaste a partir de 100% motivam atenção. A aprovação requer estado positivo,
+consulta completa e ausência de sinais adversos. Sem evidência suficiente,
+a condição é indeterminada. Não há temperatura crítica universal. SMART não
+garante integridade futura. A validação sintética não comprova suporte físico.
+
 ## Interface de terminal
 
 O script `pc-diagnostic` registrado no `pyproject.toml` e o módulo
@@ -313,7 +438,8 @@ Para cada volume aceito, [disk_usage](https://psutil.readthedocs.io/stable/#psut
 fornece os valores de `total`, `used`, `free` e `percent`. O espaço disponível
 pode excluir blocos reservados no Linux, por isso o percentual da biblioteca
 é preservado. **Ocupação e capacidade não determinam a saúde física.**
-Não há SMART, testes de escrita, benchmarks ou varreduras de superfície.
+O coletor de volumes não consulta SMART. Não há testes de escrita,
+benchmarks ou varreduras de superfície.
 
 As consultas nativas são síncronas. Um dispositivo com falha pode atrasar
 ou bloquear a resposta, inclusive durante a classificação do volume.

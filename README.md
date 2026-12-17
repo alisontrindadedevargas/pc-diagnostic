@@ -4,8 +4,9 @@ O PC Diagnostic reúne informações de sistema, processador, memória e
 armazenamento para ajudar profissionais de suporte a investigar lentidão
 e falta de espaço. A consulta é local, sob demanda e somente leitura.
 
-A janela permite executar o diagnóstico, consultar o inventário de hardware
-e acompanhar CPU e RAM. O terminal e os serviços Python funcionam sem Qt.
+A janela permite executar o diagnóstico, consultar o inventário de hardware,
+acompanhar CPU e RAM e consultar indicadores SMART de discos físicos.
+O terminal e os serviços Python funcionam sem Qt.
 O diagnóstico e o monitoramento dispensam o extra de inventário. A aplicação
 não grava medições, envia telemetria ou exporta relatórios.
 
@@ -125,7 +126,7 @@ antes de interpretar ou compartilhar o resultado.
 
 Com o extra gráfico instalado, abra **Monitoramento** e pressione
 **Iniciar monitoramento**. A coleta só começa por comando explícito.
-Enquanto ela estiver ativa, as outras duas abas ficam indisponíveis.
+Enquanto ela estiver ativa, as demais abas ficam indisponíveis.
 Use **Interromper monitoramento** ou Esc para parar. A janela aguarda
 o fim do processo e identifica os dados conservados como históricos.
 Uma nova sessão substitui o painel anterior ao receber sua primeira amostra.
@@ -148,6 +149,39 @@ o encerramento. Para tentar novamente, inicie outra sessão.
 O [protocolo NDJSON local](docs/architecture.md#monitoramento-em-tempo-real)
 dispensa rede, arquivos intermediários e consultas periódicas ao WMI.
 O terminal mantém os comandos anteriores.
+
+## Armazenamento e SMART
+
+A aba **Armazenamento** usa o `smartctl` do
+[Smartmontools](https://github.com/smartmontools/smartmontools) como
+provedor opcional. As outras abas funcionam sem ele. A aplicação não o
+instala nem inicia serviços. Se quiser usar a aba, obtenha o utilitário
+em uma instalação confiável. No Windows, use o instalador oficial com
+o componente de linha de comando. No Linux, use o pacote `smartmontools`
+da distribuição. A versão deve oferecer JSON 1.0 e as opções descritas
+na [arquitetura](docs/architecture.md#saúde-de-discos-físicos).
+
+1. Em **Localizar smartctl**, selecione o arquivo executável real
+   (`smartctl.exe` no Windows ou `smartctl` no Linux). Confira a procedência
+   do programa. A validação do caminho não autentica o binário.
+2. Pressione **Localizar discos**. Selecione uma entrada da lista.
+   O endereço pode mudar após reconexão. Nesse caso, refaça a descoberta.
+3. Use **Consultar saúde** para ler apenas o disco escolhido. A seleção
+   do programa e a troca de abas não iniciam consultas. Use **Cancelar**
+   ou Esc para interromper. O prazo de cada operação é de 30 segundos.
+4. Leia a condição SMART junto com o estado da consulta. Uma leitura parcial
+   pode conter um alerta crítico. O histórico indica um resultado anterior.
+
+**SMART não garante a integridade futura dos dados.** Mesmo uma consulta
+de leitura pode despertar ou afetar um disco com defeito. Se houver risco
+de perda de dados, evite repetir consultas. O sistema pode exigir permissões
+adicionais para abrir o dispositivo. A aplicação não pede elevação automática.
+
+O painel apresenta atributos ATA/SATA e indicadores NVMe. Valores brutos
+ATA dependem do modelo. O desgaste NVMe pode superar 100% e não expressa
+uma probabilidade de falha. Adaptadores USB/SAT dependem do suporte do
+provedor. SCSI e RAID ficam fora da interpretação desta etapa.
+O diagnóstico de volumes e a CLI continuam separados dessa consulta.
 
 ## Uso no terminal
 
@@ -271,11 +305,11 @@ A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
 com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
 gráfico no Windows com Python 3.14 também instala esse extra e instancia
 o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
-As nove verificações da P04-A passaram após a integração. A P04-B foi
-testada localmente no Windows com Python 3.14.6. A matriz inclui os
-testes do núcleo de monitoramento e o trabalho gráfico inclui os testes
-da terceira aba. A execução remota da P04-B e o uso real no Linux
-ainda aguardam validação.
+As nove verificações da P04-B passaram após a integração. A P04-C foi
+exercitada no Windows com Python 3.14.6, respostas sintéticas e processos
+controlados. Essa validação não comprova a comunicação com discos,
+adaptadores ou versões reais do smartctl. A CI remota da P04-C e os testes
+em hardware real permanecem pendentes.
 
 ## Documentação
 

@@ -84,6 +84,24 @@ QLabel#muted, QCheckBox { color: #bdccda; }
 QLabel#note { color: #adc1d3; font-size: 13px; }
 QLabel#good { color: #61e1cd; font-weight: 600; }
 QLabel#warning { color: #ffcf83; font-weight: 600; }
+QLabel#critical { color: #ff9999; font-weight: 700; font-size: 17px; }
+QPushButton#secondary {
+    background: #192634; color: #61e1cd; border: 1px solid #446579;
+}
+QPushButton#secondary:hover { background: #233747; }
+QPushButton#secondary:disabled { color: #8496a8; border-color: #304152; }
+QPushButton#secondary:focus, QComboBox:focus { border: 1px solid #61e1cd; }
+QComboBox {
+    background: #192634; border: 1px solid #446579;
+    padding: 10px; border-radius: 9px;
+}
+QComboBox QAbstractItemView, QTableWidget {
+    background: #14202c; alternate-background-color: #1d2c3b; border: none;
+    selection-background-color: #245450; selection-color: #f2f7fc;
+}
+QHeaderView::section {
+    background: #26394a; color: #bdccda; padding: 5px 9px; border: none;
+}
 QLabel#value { font-weight: 600; }
 QPushButton {
     background: #58dfc9;
