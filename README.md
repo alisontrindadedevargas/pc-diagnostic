@@ -5,10 +5,11 @@ armazenamento para ajudar profissionais de suporte a investigar lentidão
 e falta de espaço. A consulta é local, sob demanda e somente leitura.
 
 A janela permite executar o diagnóstico, consultar o inventário de hardware,
-acompanhar CPU e RAM, consultar indicadores SMART e acompanhar sensores.
+acompanhar CPU e RAM, consultar indicadores SMART, acompanhar sensores
+e exportar resultados selecionados para PDF.
 O terminal e os serviços Python funcionam sem Qt.
 O diagnóstico e o monitoramento dispensam o extra de inventário. A aplicação
-não grava medições, envia telemetria ou exporta relatórios.
+não envia telemetria nem grava medições automaticamente.
 
 ## Instalação para desenvolvimento
 
@@ -215,6 +216,42 @@ como histórico até a primeira leitura da próxima sessão ou o fechamento
 da janela. Após reconectar ou trocar hardware ou reiniciar o provedor,
 inicie uma nova sessão. Veja as [limitações de identidade](docs/architecture.md#sensores-de-hardware).
 
+## Relatórios técnicos em PDF
+
+Use a janela com o extra `gui` já descrito. A exportação usa os módulos
+Qt PDF incluídos no PySide6. A CLI continua disponível sem Qt.
+
+1. Execute as consultas desejadas nas abas correspondentes. Encerre
+   sessões contínuas antes de abrir **Relatórios**. A aba não inicia
+   coletas e indica quais seções ainda não possuem resultados.
+2. Marque individualmente as seções disponíveis e escolha **Gerar prévia**.
+   Percorra as páginas A4 e use **Ampliar** para conferir os detalhes.
+   Mudar a seleção ou iniciar outra consulta invalida a prévia.
+3. Revise os dados antes de compartilhar. Escolha **Exportar PDF**,
+   indique uma pasta local sem sincronização e confirme qualquer
+   substituição. Cancelar a escolha ou recusar a substituição mantém o
+   arquivo existente. A gravação usa os mesmos bytes da prévia.
+
+| Seção | Resultados incluídos |
+| --- | --- |
+| Diagnóstico geral | Sistema, CPU, memória e uso dos volumes consultados. |
+| Inventário de hardware | CPU, placa-mãe, BIOS, memória, GPU e bateria conforme disponibilidade. |
+| Monitoramento | Duração observada, amostras recebidas, lacunas, últimas medições e extremos de CPU e RAM. |
+| Armazenamento | Resultado da consulta SMART, condição, alertas e indicadores ATA/SATA ou NVMe do disco consultado. A descoberta sozinha não gera relatório. |
+| Sensores | Últimas medições, mínimos e máximos por sensor e limites térmicos informados pelo provedor. |
+
+Cada seção usa o último resultado disponível na janela e pode ter um
+horário diferente. O PDF identifica históricos, falhas e dados parciais.
+O horário de geração corresponde à criação da prévia. A aplicação não
+reabre relatórios nem recupera sessões ao reiniciar.
+
+O PDF não contém os caminhos dos dispositivos, identificadores físicos,
+códigos de peça, saídas brutas ou credenciais consultadas pelo aplicativo.
+Filtros podem omitir textos legítimos e não garantem a detecção de dados
+pessoais inseridos em descrições arbitrárias. Proteja a cópia salva.
+As medições não garantem ausência de defeitos, vida útil restante ou
+segurança futura dos dados. Consulte as [limitações de gravação](docs/architecture.md#relatórios-técnicos).
+
 ## Uso no terminal
 
 Com a `.venv` ativa, use qualquer uma das formas abaixo. Sem ativação,
@@ -337,9 +374,9 @@ A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
 com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
 gráfico no Windows com Python 3.14 também instala esse extra e instancia
 o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
-As nove verificações da P04-C passaram após a integração. A P04-D usa
-respostas sintéticas, sockets simulados e processos controlados nos testes.
-A CI remota da P04-D está pendente. As simulações não comprovam a comunicação
+As nove verificações da P04-D passaram após a integração. A P04-E usa
+resultados sintéticos para testar a geração, a prévia e a gravação de PDFs.
+A CI remota da P04-E está pendente. As simulações não comprovam a comunicação
 com discos, adaptadores, sensores ou versões reais dos provedores.
 
 ## Documentação

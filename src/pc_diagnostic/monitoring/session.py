@@ -27,6 +27,9 @@ class Statistics:
 
 class Session:
     def __init__(self):
+        self.count = 0
+        self.gaps = False
+        self.partial = False
         self.history: deque[Sample] = deque(maxlen=MAX_SAMPLES)
         self.statistics = {name: Statistics() for name in METRICS}
 
@@ -36,6 +39,13 @@ class Session:
 
     def add(self, sample: Sample):
         sample.check_after(self.latest)
+        if self.latest and (
+            sample.sequence != self.latest.sequence + 1
+            or sample.elapsed - self.latest.elapsed > GAP_SECONDS
+        ):
+            self.gaps = True
+        self.count += 1
+        self.partial |= any(getattr(sample.metrics, key) is None for key in METRICS)
         self.history.append(sample)
         while self.history[0].elapsed < sample.elapsed - WINDOW_SECONDS:
             self.history.popleft()

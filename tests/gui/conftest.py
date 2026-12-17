@@ -12,6 +12,7 @@ collect_ignore = (
         "test_inventory.py",
         "test_monitoring.py",
         "test_sensors.py",
+        "test_reports.py",
         "test_storage_health.py",
     ]
     if find_spec("PySide6") is None

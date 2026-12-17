@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from pc_diagnostic.monitoring.session import Statistics
 
-from .models import Reading, Sample
+from .models import Reading, Sample, State
 
 
 @dataclass(slots=True)
@@ -16,6 +16,7 @@ class Row:
 
 class Session:
     def __init__(self):
+        self.partial = False
         self.latest: Sample | None = None
         self.rows: dict[int, Row] = {}
 
@@ -23,6 +24,7 @@ class Session:
         sample.check_after(self.latest)
         if sample.state.terminal:
             return
+        self.partial |= sample.state == State.PARTIAL
         for row in self.rows.values():
             row.present = False
             row.stats.update(None)
@@ -31,4 +33,5 @@ class Session:
             row.reading = reading
             row.stats.update(reading.value)
             row.present = True
+        self.partial |= any(not row.present for row in self.rows.values())
         self.latest = sample

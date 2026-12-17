@@ -6,6 +6,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 _PATHS = {
+    "report": "M5 2H14L19 7V22H5Z M14 2V7H19 M9 11H15M9 15H15M9 19H12",
     "brand": "M2 13H7L10 5L14 19L17 11H22",
     "system": "M3 4H21V17H3Z M12 17V21M8 21H16",
     "cpu": (

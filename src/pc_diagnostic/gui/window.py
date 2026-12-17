@@ -22,6 +22,7 @@ from .controller import CANCELLED, Controller, Mode
 from .inventory import InventoryPage
 from .monitoring import MonitoringPage
 from .presentation import MISSING, capacity, number, occurrences, partial, uptime
+from .reports import ReportsPage
 from .sensors import SensorsPage
 from .storage_health import StoragePage
 from .theme import icon
@@ -72,7 +73,8 @@ class MainWindow(QMainWindow):
         strip.addWidget(symbol("brand", 34))
         strip.addWidget(label("PC Diagnostic", "brand"), 1)
         strip.addWidget(symbol("shield", 18))
-        strip.addWidget(label("Somente leitura", "note"))
+        activity = label("Somente leitura", "note")
+        strip.addWidget(activity)
         layout.addWidget(header)
 
         self.scroll = QScrollArea()
@@ -88,6 +90,16 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.health, "Armazenamento")
         self.sensors = SensorsPage(self.controller)
         self.tabs.addTab(self.sensors, "Sensores")
+        self.reports = ReportsPage(self.controller)
+        self.tabs.addTab(self.reports, "Relatórios")
+        self.tabs.currentChanged.connect(
+            lambda index: activity.setText(
+                "Exportação local"
+                if self.tabs.widget(index) is self.reports
+                else "Somente leitura"
+            )
+        )
+        self.reports.busy_changed.connect(self._report_busy)
         layout.addWidget(self.tabs)
         page = QWidget()
         page.setObjectName("page")
@@ -163,14 +175,14 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        narrow = event.size().width() < 660
+        narrow = event.size().width() < 740
         bar = self.tabs.tabBar()
         if narrow != bool(bar.styleSheet()):
             self.tabs.setTabText(
                 1, "Inventário" if narrow else "Inventário de hardware"
             )
             bar.setStyleSheet(
-                "QTabBar::tab { font-size: 12px; padding: 12px 3px; }" if narrow else ""
+                "QTabBar::tab { font-size: 11px; padding: 12px 2px; }" if narrow else ""
             )
 
     def eventFilter(self, obj, event):
@@ -213,7 +225,14 @@ class MainWindow(QMainWindow):
         self.status.setObjectName("warning" if warning else "good")
         self.status.style().polish(self.status)
 
+    def _report_busy(self, busy: bool) -> None:
+        for index in range(self.tabs.count() - 1):
+            self.tabs.setTabEnabled(index, not busy)
+        if not busy and self._closing:
+            QTimer.singleShot(0, self.close)
+
     def _started(self) -> None:
+        self.reports.invalidate()
         for index in range(self.tabs.count()):
             self.tabs.setTabEnabled(index, index == self.controller.mode)
         if self.controller.sensors:
@@ -258,6 +277,7 @@ class MainWindow(QMainWindow):
             return
         for index in range(self.tabs.count()):
             self.tabs.setTabEnabled(index, True)
+        self.reports.record(report, reason, self.monitoring, self.sensors)
         if self.controller.sensors:
             self.sensors.completed(report, reason)
             return
@@ -327,7 +347,10 @@ class MainWindow(QMainWindow):
         self._arrange()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        if self.controller.active:
+        if self.controller.exporting:
+            event.ignore()
+            self._closing = True
+        elif self.controller.active:
             event.ignore()
             self._closing = True
             self.controller.cancel()

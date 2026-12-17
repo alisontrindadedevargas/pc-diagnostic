@@ -96,7 +96,7 @@ def test_production_command(app, source):
 
 def test_explicit_consent_per_port(window):
     page = window.sensors
-    assert window.tabs.count() == 5 and window.tabs.tabText(4) == "Sensores"
+    assert window.tabs.count() == 6 and window.tabs.tabText(4) == "Sensores"
     assert not window.controller.active and not page.action.isEnabled()
     assert (
         page.port.value() == 8085

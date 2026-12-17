@@ -43,7 +43,7 @@ jobs:
           python-version: "3.14"
       - run: python -m pip install -e ".[dev,gui,inventory]"
       - run: python -m pip check
-      - run: python -c "from PySide6 import QtCore, QtWidgets, QtSvg"
+      - run: python -c "from PySide6 import QtCore, QtWidgets, QtSvg, QtPdf, QtPdfWidgets"
       - name: Validate local WMI automation without querying runner hardware
         run: >-
           python -I -c "from pc_diagnostic.inventory.windows import _bindings;
@@ -53,3 +53,4 @@ jobs:
           tests/test_monitoring.py tests/test_monitoring_protocol.py
           tests/test_storage_health.py tests/test_storage_health_parser.py
           tests/test_sensors.py tests/test_sensors_providers.py tests/test_sensors_protocol.py
+          tests/test_reports.py

@@ -146,6 +146,10 @@ class MonitoringPage(QScrollArea):
         self.status.setObjectName("warning" if warning else "good")
         self.status.style().polish(self.status)
 
+    @property
+    def awaiting_sample(self):
+        return self._fresh
+
     def started(self):
         self.verticalScrollBar().setValue(0)
         self._fresh = True
