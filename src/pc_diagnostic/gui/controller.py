@@ -5,6 +5,7 @@ import sys
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
 from pc_diagnostic.inventory import protocol as inventory_protocol
+from pc_diagnostic.monitoring.protocol import Receiver
 
 from .protocol import MAX_BYTES, decode
 
@@ -14,6 +15,10 @@ FAILED = "Falha operacional durante o diagnóstico."
 INVALID = "Resposta inválida ou incompleta."
 TOO_LARGE = "Resposta acima do limite permitido."
 START_FAILED = "Não foi possível iniciar o diagnóstico."
+SILENT = "Tempo limite de comunicação atingido."
+UNEXPECTED = "O processo foi encerrado inesperadamente."
+STARTUP_MS = 10_000
+INACTIVITY_MS = 5_000
 
 
 def worker_command(include_storage: bool) -> tuple[str, list[str]]:
@@ -25,16 +30,23 @@ def inventory_command() -> tuple[str, list[str]]:
     return sys.executable, ["-I", "-m", "pc_diagnostic.inventory.worker"]
 
 
+def monitoring_command() -> tuple[str, list[str]]:
+    return sys.executable, ["-I", "-m", "pc_diagnostic.monitoring.worker"]
+
+
 class Controller(QObject):
     started = Signal()
     stopping = Signal(str)
     completed = Signal(object, str)
+    waiting = Signal()
+    sampled = Signal(object)
 
     def __init__(self, parent=None, *, timeout_ms: int = 60_000):
         super().__init__(parent)
         self.timeout_ms = timeout_ms
         self._process: QProcess | None = None
         self.inventory = False
+        self.monitoring = False
 
     @property
     def active(self) -> bool:
@@ -46,10 +58,20 @@ class Controller(QObject):
     def start_inventory(self) -> None:
         self._launch(inventory_command(), include_storage=None)
 
-    def _launch(self, command: tuple[str, list[str]], *, include_storage: bool | None):
+    def start_monitoring(self) -> None:
+        self._launch(monitoring_command(), include_storage=None, monitoring=True)
+
+    def _launch(
+        self,
+        command: tuple[str, list[str]],
+        *,
+        include_storage: bool | None,
+        monitoring: bool = False,
+    ):
         if self.active:
             return
-        self.inventory = include_storage is None
+        self.monitoring = monitoring
+        self.inventory = include_storage is None and not monitoring
         self._limit = inventory_protocol.MAX_BYTES if self.inventory else MAX_BYTES
         process = QProcess(self)
         self._process = process
@@ -66,8 +88,17 @@ class Controller(QObject):
         )
         timer = QTimer(process)
         timer.setSingleShot(True)
-        timer.timeout.connect(lambda: self._stop(process, TIMEOUT))
-        timer.start(self.timeout_ms)
+        if monitoring:
+            self._receiver = Receiver()
+            self._watchdog = timer
+            self._drain = QTimer(process)
+            self._drain.setSingleShot(True)
+            self._drain.timeout.connect(lambda: self._read(process))
+            timer.timeout.connect(lambda: self._stop(process, SILENT))
+            timer.start(STARTUP_MS)
+        else:
+            timer.timeout.connect(lambda: self._stop(process, TIMEOUT))
+            timer.start(self.timeout_ms)
         self.started.emit()
         process.start(*command)
 
@@ -76,8 +107,12 @@ class Controller(QObject):
             self._stop(self._process, CANCELLED)
 
     def _on_started(self, process: QProcess) -> None:
-        if process is self._process and self._reason:
+        if process is not self._process:
+            return
+        if self._reason:
             process.kill()
+        elif self.monitoring:
+            self.waiting.emit()
 
     def _stop(self, process: QProcess, reason: str) -> None:
         if process is not self._process or self._reason:
@@ -91,10 +126,31 @@ class Controller(QObject):
     def _read(self, process: QProcess) -> None:
         if process is not self._process or self._reason:
             return
+        if self.monitoring:
+            self._read_samples(process)
+            return
         self._data.extend(process.read(self._limit + 1 - len(self._data)))
         if len(self._data) > self._limit:
             process.closeReadChannel(QProcess.ProcessChannel.StandardOutput)
             self._stop(process, TOO_LARGE)
+
+    def _read_samples(self, process: QProcess) -> None:
+        size = process.bytesAvailable()
+        if size > self._receiver.capacity:
+            process.closeReadChannel(QProcess.ProcessChannel.StandardOutput)
+            self._stop(process, TOO_LARGE)
+            return
+        try:
+            for sample in self._receiver.feed(bytes(process.read(size))):
+                self._watchdog.start(INACTIVITY_MS)
+                self.sampled.emit(sample)
+                if self._reason or process is not self._process:
+                    return
+        except ValueError:
+            self._stop(process, INVALID)
+            return
+        if self._receiver.pending and process.state() == QProcess.ProcessState.Running:
+            self._drain.start(0)
 
     def _error(self, process: QProcess, error: QProcess.ProcessError) -> None:
         if process is not self._process:
@@ -110,12 +166,32 @@ class Controller(QObject):
     ) -> None:
         if process is not self._process:
             return
+        if self.monitoring:
+            # finished can arrive before the next deferred batch. Keep the slot
+            # reserved until the last complete frames have been delivered.
+            self._drain.stop()
+            if not self._reason and (
+                process.bytesAvailable() or self._receiver.pending
+            ):
+                self._read(process)
+                if not self._reason and self._receiver.pending:
+                    QTimer.singleShot(
+                        0, self, lambda: self._finish(process, code, status)
+                    )
+                    return
+            failure = (
+                FAILED
+                if code and status == QProcess.ExitStatus.NormalExit
+                else UNEXPECTED
+            )
+            self._complete(process, None, self._reason or failure)
+            return
         self._read(process)
         report = None
         reason = self._reason
         if not reason:
             if status != QProcess.ExitStatus.NormalExit:
-                reason = "O processo foi encerrado inesperadamente."
+                reason = UNEXPECTED
             elif code != 0:
                 reason = FAILED
             else:

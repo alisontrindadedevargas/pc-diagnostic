@@ -31,7 +31,7 @@ def symbol(name: str, size: int = 20) -> QLabel:
 
 
 class Card(QFrame):
-    def __init__(self, title: str, image: str):
+    def __init__(self, title: str, image: str, *, trailing: QWidget | None = None):
         super().__init__()
         self.setObjectName("card")
         self.setAccessibleName(title)
@@ -43,6 +43,8 @@ class Card(QFrame):
         heading.setSpacing(10)
         heading.addWidget(symbol(image))
         heading.addWidget(label(title, "heading"), 1)
+        if trailing is not None:
+            heading.addWidget(trailing)
         self.body.addLayout(heading)
         self.body.addSpacing(3)
         self.values: dict[str, QLabel] = {}

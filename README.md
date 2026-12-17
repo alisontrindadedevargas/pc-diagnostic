@@ -4,10 +4,10 @@ O PC Diagnostic reúne informações de sistema, processador, memória e
 armazenamento para ajudar profissionais de suporte a investigar lentidão
 e falta de espaço. A consulta é local, sob demanda e somente leitura.
 
-A P04-A acrescenta um inventário de hardware sob demanda. O terminal e
-o serviço Python continuam disponíveis sem Qt. O diagnóstico existente
-funciona sem o extra de inventário. Não há histórico, telemetria ou
-exportação de relatórios.
+A janela permite executar o diagnóstico, consultar o inventário de hardware
+e acompanhar CPU e RAM. O terminal e os serviços Python funcionam sem Qt.
+O diagnóstico e o monitoramento dispensam o extra de inventário. A aplicação
+não grava medições, envia telemetria ou exporta relatórios.
 
 ## Instalação para desenvolvimento
 
@@ -89,7 +89,7 @@ instale `python -m pip install -e ".[inventory]"`. Para consultar na
 janela, abra `pc-diagnostic-gui`, escolha **Inventário de hardware**
 e pressione **Consultar hardware**. Abrir ou trocar de aba não inicia
 consultas. Apenas uma coleta pode estar ativa. O botão **Cancelar**, a
-tecla Esc e o limite de 60 segundos valem para as duas áreas da janela.
+tecla Esc e o limite de 60 segundos valem para diagnóstico e inventário.
 Na CLI, a consulta é síncrona e pode demorar se o provedor não responder.
 
 O inventário mostra processadores, placa-mãe, BIOS, módulos de memória,
@@ -120,6 +120,34 @@ As consultas são locais e de leitura. O projeto não pede privilégios
 administrativos, instalação global do COM ou drivers. Consulte as
 [fontes e limitações do inventário](docs/architecture.md#inventário-de-hardware)
 antes de interpretar ou compartilhar o resultado.
+
+## Monitoramento de CPU e RAM
+
+Com o extra gráfico instalado, abra **Monitoramento** e pressione
+**Iniciar monitoramento**. A coleta só começa por comando explícito.
+Enquanto ela estiver ativa, as outras duas abas ficam indisponíveis.
+Use **Interromper monitoramento** ou Esc para parar. A janela aguarda
+o fim do processo e identifica os dados conservados como históricos.
+Uma nova sessão substitui o painel anterior ao receber sua primeira amostra.
+
+- A CPU indica o uso global durante uma janela de um segundo. A frequência
+  em MHz é a informada pelo sistema e pode ser nominal no Windows.
+- A RAM mostra a capacidade física e a memória disponível em GiB. O uso
+  percentual considera a parcela que não está disponível de imediato.
+- Os gráficos de 0 a 100% mostram até 120 segundos e 121 amostras em memória.
+  O ponto de referência de 0 s é a última amostra. Falhas, saltos de sequência
+  e intervalos acima de dois segundos interrompem a linha.
+- Mínimos e máximos abrangem a sessão inteira, inclusive leituras que já
+  saíram do gráfico. Zero conta como medição. Valores indisponíveis ficam
+  fora do cálculo. A duração acompanha a última amostra, com horário em UTC.
+
+A cadência alvo é de uma amostra por segundo e pode variar com o sistema.
+O monitor não tem limite total de duração. Se faltarem mensagens válidas
+por 10 s no início ou 5 s depois da primeira leitura, a janela solicita
+o encerramento. Para tentar novamente, inicie outra sessão.
+O [protocolo NDJSON local](docs/architecture.md#monitoramento-em-tempo-real)
+dispensa rede, arquivos intermediários e consultas periódicas ao WMI.
+O terminal mantém os comandos anteriores.
 
 ## Uso no terminal
 
@@ -243,8 +271,11 @@ A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
 com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
 gráfico no Windows com Python 3.14 também instala esse extra e instancia
 o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
-As nove verificações
-da P03 passaram. A execução remota da P04-A ainda não foi validada.
+As nove verificações da P04-A passaram após a integração. A P04-B foi
+testada localmente no Windows com Python 3.14.6. A matriz inclui os
+testes do núcleo de monitoramento e o trabalho gráfico inclui os testes
+da terceira aba. A execução remota da P04-B e o uso real no Linux
+ainda aguardam validação.
 
 ## Documentação
 

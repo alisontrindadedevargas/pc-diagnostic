@@ -48,4 +48,6 @@ jobs:
         run: >-
           python -I -c "from pc_diagnostic.inventory.windows import _bindings;
           com, dispatch = _bindings(); dispatch('WbemScripting.SWbemLocator')"
-      - run: python -m pytest tests/gui tests/test_inventory.py tests/test_inventory_protocol.py
+      - run: >-
+          python -m pytest tests/gui tests/test_inventory.py tests/test_inventory_protocol.py
+          tests/test_monitoring.py tests/test_monitoring_protocol.py

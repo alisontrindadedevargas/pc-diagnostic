@@ -20,6 +20,7 @@ from pc_diagnostic.models import DiagnosticReport, StorageVolume
 
 from .controller import CANCELLED, Controller
 from .inventory import InventoryPage
+from .monitoring import MonitoringPage
 from .presentation import MISSING, capacity, number, occurrences, partial, uptime
 from .theme import icon
 from .widgets import Card, Usage, label, symbol
@@ -79,6 +80,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.scroll, "Diagnóstico")
         self.inventory = InventoryPage(self.controller)
         self.tabs.addTab(self.inventory, "Inventário de hardware")
+        self.monitoring = MonitoringPage(self.controller)
+        self.tabs.addTab(self.monitoring, "Monitoramento")
         layout.addWidget(self.tabs)
         page = QWidget()
         page.setObjectName("page")
@@ -182,7 +185,8 @@ class MainWindow(QMainWindow):
 
     def _toggle(self) -> None:
         if self.controller.active:
-            self.controller.cancel()
+            if not self.controller.inventory and not self.controller.monitoring:
+                self.controller.cancel()
         else:
             self.controller.start(self.include_storage.isChecked())
 
@@ -192,7 +196,12 @@ class MainWindow(QMainWindow):
         self.status.style().polish(self.status)
 
     def _started(self) -> None:
-        self.tabs.setTabEnabled(0 if self.controller.inventory else 1, False)
+        active = 2 if self.controller.monitoring else int(self.controller.inventory)
+        for index in range(self.tabs.count()):
+            self.tabs.setTabEnabled(index, index == active)
+        if self.controller.monitoring:
+            self.monitoring.started()
+            return
         if self.controller.inventory:
             self.inventory.started()
             return
@@ -205,6 +214,9 @@ class MainWindow(QMainWindow):
             self.timestamp.setText(f"Resultado anterior • {self._timestamp}")
 
     def _stopping(self, reason: str) -> None:
+        if self.controller.monitoring:
+            self.monitoring.stopping(reason)
+            return
         if self.controller.inventory:
             self.inventory.stopping(reason)
             return
@@ -215,7 +227,11 @@ class MainWindow(QMainWindow):
         if self._closing:
             QTimer.singleShot(0, self.close)
             return
-        self.tabs.setTabEnabled(0 if self.controller.inventory else 1, True)
+        for index in range(self.tabs.count()):
+            self.tabs.setTabEnabled(index, True)
+        if self.controller.monitoring:
+            self.monitoring.completed(reason)
+            return
         if self.controller.inventory:
             self.inventory.completed(report, reason)
             return
