@@ -3,8 +3,9 @@
 ## Escopo da versão inicial
 
 A triagem local sob demanda reúne o núcleo de diagnóstico da P01,
-a interface de terminal da P02 e a janela opcional da P03. A instalação
-sem Qt deve manter a consulta Python e todos os comandos de terminal.
+a interface de terminal da P02, a janela opcional da P03 e o inventário
+da P04-A. A instalação sem Qt deve manter a consulta Python e os comandos
+de terminal. Consultar o diagnóstico original dispensa o extra de inventário.
 
 Monitoramento contínuo, histórico, exportação de
 relatórios e distribuição de executáveis ficam fora desse recorte.
@@ -87,6 +88,24 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
 - Exercitar a interface com dados simulados e processos controlados.
   Separar a validação gráfica da matriz sem Qt. A execução local da GUI
   usa Windows, Python 3.14.6 e PySide6 6.12.1.
+
+## Critérios técnicos da P04-A
+
+- **RF09** — Consultar o inventário separadamente por `run_inventory()`,
+  `--inventory` ou **Consultar hardware**. Abrir a janela e trocar de aba
+  não podem iniciar leituras. Recusar `--inventory --skip-storage` com código 2.
+- **RF10** — Exibir múltiplos processadores, módulos e GPUs, placa-mãe,
+  BIOS e bateria. Identificar falhas, ausência de suporte ou dependência,
+  dados parciais, autonomia desconhecida e ausência confirmada de bateria.
+- **RF11** — Restringir a consulta WMI ao computador local, sem PowerShell.
+  Usar somente as [propriedades autorizadas](architecture.md#inventário-de-hardware).
+  Omitir identificadores exclusivos e rejeitar textos inseguros.
+- **RF12** — Preservar a consulta de diagnóstico e o protocolo original.
+  Usar um processo isolado por coleta gráfica, com exclusão mútua entre
+  as duas áreas, limite de resposta, cancelamento e timeout assíncronos.
+- **RF13** — Não inferir slots vazios, modo de inicialização, VRAM,
+  saúde da bateria ou frequência física da memória. Nenhuma coleta
+  contínua, instalação de driver ou alteração de configuração faz parte da P04-A.
 
 ## Fundação e compatibilidade
 

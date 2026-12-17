@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
 from pc_diagnostic.models import DiagnosticReport, StorageVolume
 
 from .controller import CANCELLED, Controller
+from .inventory import InventoryPage
 from .presentation import MISSING, capacity, number, occurrences, partial, uptime
 from .theme import icon
 from .widgets import Card, Usage, label, symbol
@@ -73,7 +75,11 @@ class MainWindow(QMainWindow):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        layout.addWidget(self.scroll)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.scroll, "Diagnóstico")
+        self.inventory = InventoryPage(self.controller)
+        self.tabs.addTab(self.inventory, "Inventário de hardware")
+        layout.addWidget(self.tabs)
         page = QWidget()
         page.setObjectName("page")
         self.content = QVBoxLayout(page)
@@ -186,6 +192,10 @@ class MainWindow(QMainWindow):
         self.status.style().polish(self.status)
 
     def _started(self) -> None:
+        self.tabs.setTabEnabled(0 if self.controller.inventory else 1, False)
+        if self.controller.inventory:
+            self.inventory.started()
+            return
         self.include_storage.setEnabled(False)
         self.action.setText("Cancelar")
         self.action.setIcon(QIcon(icon("stop")))
@@ -195,12 +205,19 @@ class MainWindow(QMainWindow):
             self.timestamp.setText(f"Resultado anterior • {self._timestamp}")
 
     def _stopping(self, reason: str) -> None:
+        if self.controller.inventory:
+            self.inventory.stopping(reason)
+            return
         self.action.setEnabled(False)
         self._status(f"{reason} Aguardando encerramento…", warning=True)
 
-    def _completed(self, report: DiagnosticReport | None, reason: str) -> None:
+    def _completed(self, report, reason: str) -> None:
         if self._closing:
             QTimer.singleShot(0, self.close)
+            return
+        self.tabs.setTabEnabled(0 if self.controller.inventory else 1, True)
+        if self.controller.inventory:
+            self.inventory.completed(report, reason)
             return
         self.busy.hide()
         self.include_storage.setEnabled(True)

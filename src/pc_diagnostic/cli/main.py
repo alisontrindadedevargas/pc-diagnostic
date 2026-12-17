@@ -25,7 +25,7 @@ def _parser(version: str) -> argparse.ArgumentParser:
         usage=argparse.SUPPRESS,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         description=(
-            "Uso  pc-diagnostic [--skip-storage] [--help] [--version]\n\n"
+            "Uso  pc-diagnostic [--skip-storage | --inventory] [--help] [--version]\n\n"
             "Consulta local de sistema, CPU, memória e armazenamento em modo\n"
             "somente leitura. Dispositivos com falhas podem bloquear a consulta."
         ),
@@ -40,7 +40,13 @@ def _parser(version: str) -> argparse.ArgumentParser:
         version=f"PC Diagnostic {version}",
         help="Exibe a versão instalada e sai.",
     )
-    options.add_argument(
+    mode = options.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--inventory",
+        action="store_true",
+        help="Consulta o inventário local de hardware sem medir armazenamento.",
+    )
+    mode.add_argument(
         "--skip-storage",
         action="store_true",
         help="Ignora o armazenamento e mantém as demais coletas.",
@@ -56,6 +62,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 stream.reconfigure(encoding="utf-8")
         version = metadata.version("pc-diagnostic")
         args = _parser(version).parse_args(argv)
+        if args.inventory:
+            from pc_diagnostic.services.inventory import run_inventory
+
+            from .inventory import format_inventory
+
+            print("Inventário local somente leitura.", file=sys.stderr, flush=True)
+            print(format_inventory(run_inventory()))
+            return 0
         notice = (
             "Coleta de armazenamento ignorada por solicitação."
             if args.skip_storage

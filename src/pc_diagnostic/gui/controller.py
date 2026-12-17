@@ -4,6 +4,8 @@ import sys
 
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal
 
+from pc_diagnostic.inventory import protocol as inventory_protocol
+
 from .protocol import MAX_BYTES, decode
 
 CANCELLED = "Diagnóstico cancelado."
@@ -19,6 +21,10 @@ def worker_command(include_storage: bool) -> tuple[str, list[str]]:
     return sys.executable, ["-I", "-m", "pc_diagnostic.gui.worker", option]
 
 
+def inventory_command() -> tuple[str, list[str]]:
+    return sys.executable, ["-I", "-m", "pc_diagnostic.inventory.worker"]
+
+
 class Controller(QObject):
     started = Signal()
     stopping = Signal(str)
@@ -28,14 +34,23 @@ class Controller(QObject):
         super().__init__(parent)
         self.timeout_ms = timeout_ms
         self._process: QProcess | None = None
+        self.inventory = False
 
     @property
     def active(self) -> bool:
         return self._process is not None
 
     def start(self, include_storage: bool) -> None:
+        self._launch(worker_command(include_storage), include_storage=include_storage)
+
+    def start_inventory(self) -> None:
+        self._launch(inventory_command(), include_storage=None)
+
+    def _launch(self, command: tuple[str, list[str]], *, include_storage: bool | None):
         if self.active:
             return
+        self.inventory = include_storage is None
+        self._limit = inventory_protocol.MAX_BYTES if self.inventory else MAX_BYTES
         process = QProcess(self)
         self._process = process
         self._include_storage = include_storage
@@ -54,7 +69,7 @@ class Controller(QObject):
         timer.timeout.connect(lambda: self._stop(process, TIMEOUT))
         timer.start(self.timeout_ms)
         self.started.emit()
-        process.start(*worker_command(include_storage))
+        process.start(*command)
 
     def cancel(self) -> None:
         if self._process is not None:
@@ -76,8 +91,8 @@ class Controller(QObject):
     def _read(self, process: QProcess) -> None:
         if process is not self._process or self._reason:
             return
-        self._data.extend(process.read(MAX_BYTES + 1 - len(self._data)))
-        if len(self._data) > MAX_BYTES:
+        self._data.extend(process.read(self._limit + 1 - len(self._data)))
+        if len(self._data) > self._limit:
             process.closeReadChannel(QProcess.ProcessChannel.StandardOutput)
             self._stop(process, TOO_LARGE)
 
@@ -105,11 +120,14 @@ class Controller(QObject):
                 reason = FAILED
             else:
                 try:
-                    report = decode(bytes(self._data))
+                    if self.inventory:
+                        report = inventory_protocol.decode(bytes(self._data))
+                    else:
+                        report = decode(bytes(self._data))
+                        if report.storage_skipped == self._include_storage:
+                            report = None
+                            reason = INVALID
                 except ValueError:
-                    reason = INVALID
-                if report and report.storage_skipped == self._include_storage:
-                    report = None
                     reason = INVALID
         self._complete(process, report, reason)
 

@@ -1,7 +1,7 @@
 # Plano de desenvolvimento
 
-As etapas P00 a P02 foram integradas à `main`. A P03 está em revisão
-técnica local. A publicação e as próximas etapas dependem de autorização.
+As etapas P00 a P03 foram integradas à `main`. A P04-A está em revisão
+técnica local. A publicação e as etapas P04-B em diante dependem de autorização.
 
 | Etapa | Objetivo | Critério de conclusão proposto |
 | --- | --- | --- |
@@ -9,9 +9,13 @@ técnica local. A publicação e as próximas etapas dependem de autorização.
 | P01 — Núcleo de diagnóstico | Reunir sistema, CPU, memória e volumes locais em um resultado Python. | Simular sucesso e falhas parciais, verificar privacidade, realizar integração local de leitura e configurar a CI. |
 | P02 — Interface de terminal | Executar a consulta por comando ou módulo Python. | Exibir resumo em português, ajuda e versão, permitir omissão do armazenamento e distinguir erros e resultados parciais. |
 | P03 — Interface gráfica | Oferecer uma janela PySide6 opcional para o serviço existente. | Validar coleta isolada, interrupção assíncrona, resultados parciais, privacidade e testes gráficos separados na CI. |
-| P04 — Recursos avançados | Avaliar e priorizar extensões como monitoramento e relatórios. | Cada recurso aprovado tem testes e critérios de privacidade definidos e verificados. |
+| P04-A — Inventário avançado | Identificar componentes por consulta local explícita. | Validar seleção de propriedades WMI, normalização, privacidade, isolamento e resultados parciais nas duas interfaces. |
+| P04-B — Monitoramento em tempo real | Avaliar acompanhamento de métricas ao longo do tempo. | Definir frequência, encerramento e custo de coleta. |
+| P04-C — Diagnóstico de armazenamento | Avaliar fontes de informação sobre armazenamento. | Validar as leituras e as limitações de cada fonte. |
+| P04-D — Sensores avançados | Avaliar sensores disponíveis por plataforma. | Validar permissões, unidades e tratamento de leituras ausentes. |
+| P04-E — Relatórios técnicos | Avaliar geração de relatórios sob demanda. | Definir conteúdo e revisão de privacidade antes da exportação. |
 | P05 — Distribuição e publicação | Preparar artefatos de distribuição e instruções de instalação. | A instalação é verificada em ambiente limpo para cada plataforma anunciada. |
 
-O [escopo da versão inicial](requirements.md) orienta as etapas P01 a P03.
+Os [requisitos](requirements.md) orientam as etapas P01 a P04-A.
 As responsabilidades previstas para cada parte do código estão descritas
 na [arquitetura](architecture.md).

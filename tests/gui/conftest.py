@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 # The optional suite is not collected in a core-only installation.
-collect_ignore = ["test_desktop.py"] if find_spec("PySide6") is None else []
+collect_ignore = (
+    ["test_desktop.py", "test_inventory.py"] if find_spec("PySide6") is None else []
+)
 
 
 @pytest.fixture(scope="session", autouse=True)

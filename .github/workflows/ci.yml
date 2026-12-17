@@ -41,7 +41,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: python -m pip install -e ".[dev,gui]"
+      - run: python -m pip install -e ".[dev,gui,inventory]"
       - run: python -m pip check
       - run: python -c "from PySide6 import QtCore, QtWidgets, QtSvg"
-      - run: python -m pytest tests/gui
+      - name: Validate local WMI automation without querying runner hardware
+        run: >-
+          python -I -c "from pc_diagnostic.inventory.windows import _bindings;
+          com, dispatch = _bindings(); dispatch('WbemScripting.SWbemLocator')"
+      - run: python -m pytest tests/gui tests/test_inventory.py tests/test_inventory_protocol.py

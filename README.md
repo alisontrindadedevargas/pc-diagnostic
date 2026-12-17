@@ -4,9 +4,10 @@ O PC Diagnostic reúne informações de sistema, processador, memória e
 armazenamento para ajudar profissionais de suporte a investigar lentidão
 e falta de espaço. A consulta é local, sob demanda e somente leitura.
 
-A P03 acrescenta uma janela opcional em português. A interface de terminal
-e o serviço Python continuam disponíveis sem Qt. Cada execução produz uma
-consulta pontual, sem histórico, telemetria ou exportação de relatórios.
+A P04-A acrescenta um inventário de hardware sob demanda. O terminal e
+o serviço Python continuam disponíveis sem Qt. O diagnóstico existente
+funciona sem o extra de inventário. Não há histórico, telemetria ou
+exportação de relatórios.
 
 ## Instalação para desenvolvimento
 
@@ -72,6 +73,53 @@ O extra usa [PySide6](https://pypi.org/project/PySide6/6.12.1/) na faixa
 o CPython 3.14 local. A faixa aceita correções dessa série e reserva a
 próxima versão secundária para revalidação. Confira a disponibilidade de
 wheels e das bibliotecas gráficas do sistema antes de usar outra plataforma.
+
+## Inventário de hardware
+
+No Windows, com a `.venv` ativa, execute na raiz do repositório
+
+```powershell
+python -m pip install -e ".[dev,gui,inventory]"
+pc-diagnostic --inventory
+python -m pc_diagnostic --inventory
+```
+
+Os dois últimos comandos são equivalentes. Para usar apenas o terminal,
+instale `python -m pip install -e ".[inventory]"`. Para consultar na
+janela, abra `pc-diagnostic-gui`, escolha **Inventário de hardware**
+e pressione **Consultar hardware**. Abrir ou trocar de aba não inicia
+consultas. Apenas uma coleta pode estar ativa. O botão **Cancelar**, a
+tecla Esc e o limite de 60 segundos valem para as duas áreas da janela.
+Na CLI, a consulta é síncrona e pode demorar se o provedor não responder.
+
+O inventário mostra processadores, placa-mãe, BIOS, módulos de memória,
+adaptadores gráficos e bateria. O resultado parcial identifica as
+limitações por grupo. Uma consulta sem resposta válida na GUI mantém o
+resultado anterior identificado. A velocidade configurada é reproduzida
+na unidade documentada pelo WMI. Não serve para deduzir o clock físico
+ou a taxa efetiva da memória.
+
+O extra instala [pywin32](https://pypi.org/project/pywin32/312/) somente
+no Windows. Sem ele, a consulta avançada indica a dependência ausente.
+Fora do Windows, indica os grupos sem suporte. Em ambos os casos tenta
+obter um resumo agregado da CPU e dados da bateria. O inventário não mede
+discos. Combinar `--inventory` com `--skip-storage` é inválido e retorna 2.
+Inventários completos e parciais retornam 0. Falhas fatais conhecidas
+retornam 1.
+
+Para uso programático
+
+```python
+from pc_diagnostic.services.inventory import run_inventory
+
+inventory = run_inventory()
+print(inventory.partial, inventory.memory.status)
+```
+
+As consultas são locais e de leitura. O projeto não pede privilégios
+administrativos, instalação global do COM ou drivers. Consulte as
+[fontes e limitações do inventário](docs/architecture.md#inventário-de-hardware)
+antes de interpretar ou compartilhar o resultado.
 
 ## Uso no terminal
 
@@ -190,10 +238,13 @@ Para testar separadamente, use `python -m pytest --ignore=tests/gui` para
 o núcleo, a CLI e o protocolo, ou `python -m pytest tests/gui` após instalar
 o extra gráfico. Os testes de janela usam o plugin `offscreen` por padrão.
 
-A P03 foi exercitada localmente no Windows com Python 3.14.6 e PySide6
-6.12.1. A matriz sem Qt mantém Windows e Ubuntu com Python 3.11 a 3.14.
-O trabalho gráfico separado está configurado para Windows e Python 3.14.
-A execução da CI da P03 ainda precisa ser confirmada no GitHub Actions.
+A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
+6.12.1, psutil 7.2.2 e pywin32 312. A matriz sem Qt mantém Windows e Ubuntu
+com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
+gráfico no Windows com Python 3.14 também instala esse extra e instancia
+o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
+As nove verificações
+da P03 passaram. A execução remota da P04-A ainda não foi validada.
 
 ## Documentação
 
