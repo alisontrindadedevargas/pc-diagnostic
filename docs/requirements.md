@@ -4,7 +4,8 @@
 
 A triagem local sob demanda reúne o núcleo de diagnóstico da P01,
 a interface de terminal da P02, a janela opcional da P03, o inventário
-da P04-A, o monitoramento da P04-B e os indicadores SMART da P04-C.
+da P04-A, o monitoramento da P04-B, os indicadores SMART da P04-C
+e os sensores da P04-D.
 A instalação sem Qt deve manter a consulta Python e os comandos
 de terminal. Consultar o diagnóstico original dispensa o extra de inventário.
 
@@ -145,11 +146,30 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
   estrutura, tipos, limites e máscara de saída. Descartar mensagens brutas,
   identificadores persistentes e campos fora da projeção autorizada.
 - **RF23** — Executar diretamente com QProcess, sem shell. Impedir operações
-  concorrentes nas quatro abas, limitar cada execução a 30 s, aceitar
+  concorrentes nas cinco abas, limitar cada execução SMART a 30 s, aceitar
   cancelamento e aguardar a saída assíncrona. Manter o layout em 390 px.
 - **RF24** — Limitar a consulta aos [comandos de leitura](architecture.md#saúde-de-discos-físicos).
   Não alterar SMART, energia, firmware ou partições, nem iniciar autotestes,
   varreduras, reparos ou benchmarks. Usar apenas simulações nos testes.
+
+## Critérios técnicos da P04-D
+
+- **RF25** — Iniciar sensores somente por solicitação na quinta aba.
+  Executar um processo isolado sem Qt com cadência alvo de 2 s, controle
+  de inatividade e cancelamento assíncrono. Não reiniciar automaticamente.
+- **RF26** — No Linux, consultar somente as funções de temperatura e
+  ventoinhas disponíveis no psutil. Preservar limites reportados válidos.
+  Não atribuir zonas ACPI ou grupos desconhecidos à CPU.
+- **RF27** — No Windows, exigir confirmação de servidor confiável exclusivo
+  de loopback. Permitir apenas GET para 127.0.0.1 em `/data.json`, porta
+  inteira entre 1 e 65535. Limitar duração e tamanho. Excluir resolução
+  de nomes, proxies, redirecionamentos, credenciais, descoberta e controle.
+- **RF28** — Usar somente medições numéricas de temperatura, rotação,
+  tensão e potência. Diferenciar ausência de zero. Calcular extremos locais
+  por identidade temporária e descartar associações ambíguas.
+- **RF29** — Preservar o histórico em memória após interrupção. Sinalizar
+  falhas e lacunas sem divulgar texto livre, identificadores físicos ou
+  nomes de máquinas. Usar simulações nos testes e manter a CLI inalterada.
 
 ## Fundação e compatibilidade
 

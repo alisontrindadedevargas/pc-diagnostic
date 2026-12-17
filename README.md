@@ -5,7 +5,7 @@ armazenamento para ajudar profissionais de suporte a investigar lentidão
 e falta de espaço. A consulta é local, sob demanda e somente leitura.
 
 A janela permite executar o diagnóstico, consultar o inventário de hardware,
-acompanhar CPU e RAM e consultar indicadores SMART de discos físicos.
+acompanhar CPU e RAM, consultar indicadores SMART e acompanhar sensores.
 O terminal e os serviços Python funcionam sem Qt.
 O diagnóstico e o monitoramento dispensam o extra de inventário. A aplicação
 não grava medições, envia telemetria ou exporta relatórios.
@@ -183,6 +183,38 @@ uma probabilidade de falha. Adaptadores USB/SAT dependem do suporte do
 provedor. SCSI e RAID ficam fora da interpretação desta etapa.
 O diagnóstico de volumes e a CLI continuam separados dessa consulta.
 
+## Sensores de hardware
+
+Abra **Sensores** na janela. A troca de aba não inicia a leitura.
+
+- **Linux** usa as funções disponíveis de temperatura e ventoinhas do
+  psutil. A disponibilidade depende do sistema e dos drivers. Uma zona
+  ACPI pode representar diferentes componentes e aparece em **Outros**.
+  Os limites alto e crítico vêm do provedor quando disponíveis.
+- **Windows** requer uma instalação confiável do
+  [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+  já em execução com servidor restrito exclusivamente ao loopback. A
+  aplicação não instala, inicia ou configura esse servidor. Uma conexão
+  local não comprova que ele esteja restrito. **Se não puder confirmar
+  essa configuração, não use a integração.** Informe a porta já configurada
+  (padrão 8085) e confirme a restrição na janela. A única comunicação
+  permitida é a leitura de `http://127.0.0.1:8085/data.json` com a porta
+  escolhida. A aplicação não fornece credenciais. Se houver exigência de
+  autenticação, mantenha as proteções e dispense a integração.
+
+Selecione **Iniciar leitura** para consultar a cada 2 s, aproximadamente.
+As demais abas ficam bloqueadas até o encerramento. A tabela mostra
+temperatura em °C, rotação em RPM, tensão em V e potência em W conforme
+disponibilidade. O traço indica dado indisponível. Zero é uma medição válida.
+Os extremos incluem somente os valores observados na sessão. Não há
+classificação universal de risco ou controle de ventoinhas.
+
+Use **Interromper leitura** ou Esc. Se o provedor ficar indisponível,
+a sessão termina sem reconexão automática. A última amostra fica identificada
+como histórico até a primeira leitura da próxima sessão ou o fechamento
+da janela. Após reconectar ou trocar hardware ou reiniciar o provedor,
+inicie uma nova sessão. Veja as [limitações de identidade](docs/architecture.md#sensores-de-hardware).
+
 ## Uso no terminal
 
 Com a `.venv` ativa, use qualquer uma das formas abaixo. Sem ativação,
@@ -305,11 +337,10 @@ A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
 com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
 gráfico no Windows com Python 3.14 também instala esse extra e instancia
 o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
-As nove verificações da P04-B passaram após a integração. A P04-C foi
-exercitada no Windows com Python 3.14.6, respostas sintéticas e processos
-controlados. Essa validação não comprova a comunicação com discos,
-adaptadores ou versões reais do smartctl. A CI remota da P04-C e os testes
-em hardware real permanecem pendentes.
+As nove verificações da P04-C passaram após a integração. A P04-D usa
+respostas sintéticas, sockets simulados e processos controlados nos testes.
+A CI remota da P04-D está pendente. As simulações não comprovam a comunicação
+com discos, adaptadores, sensores ou versões reais dos provedores.
 
 ## Documentação
 
