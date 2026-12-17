@@ -163,7 +163,7 @@ placeholders e padrões de risco. O slot aceita apenas formatos conhecidos.
 Essas regras conservadoras podem omitir dados legítimos e não garantem
 a identificação de todo texto arbitrário inserido por um fabricante.
 
-As quatro abas usam o mesmo controlador. As abas inativas ficam indisponíveis
+As cinco abas usam o mesmo controlador. As abas inativas ficam indisponíveis
 durante a coleta. O inventário inicia `sys.executable -I -m pc_diagnostic.inventory.worker`
 sem processos auxiliares. Cancelamento, timeout de 60 s, verificação da
 identidade de callbacks e fechamento seguem o ciclo de vida da P03.
@@ -247,6 +247,79 @@ ou falhar. A primeira amostra válida da próxima execução cria uma nova
 sessão com extremos próprios. Se a partida falhar, o resultado anterior
 permanece identificado. Fechar a aplicação descarta o histórico.
 
+## Sensores de hardware
+
+`gui/sensors.py` apresenta a sessão. O controlador compartilhado reserva
+um único processo entre as cinco abas até a saída efetiva. Sob solicitação,
+executa `sys.executable -I -m pc_diagnostic.sensors.worker`. O worker
+persistente dispensa Qt e processos auxiliares. No Windows exige também
+`--loopback-confirmed --port N`. A janela invalida a confirmação quando a
+porta muda ou a sessão termina. A confirmação é uma declaração do usuário.
+O cliente não verifica a identidade do servidor nem as interfaces de escuta.
+
+### Provedores e confiança
+
+No Linux, `linux.py` verifica e chama separadamente
+[`sensors_temperatures()`](https://psutil.readthedocs.io/stable/#psutil.sensors_temperatures)
+e [`sensors_fans()`](https://psutil.readthedocs.io/stable/#psutil.sensors_fans).
+Uma falha em uma função preserva o resultado da outra. Grupos sem associação
+explícita, inclusive ACPI, ficam em Outros. Os limites alto e crítico são
+metadados térmicos opcionais do provedor. Não se aplicam alertas universais.
+
+No Windows, a única exceção à ausência de rede é a consulta explícita
+ao [servidor do LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/master/LibreHardwareMonitor.Windows.Forms/Utilities/HttpServer.cs).
+Use apenas uma instalação confiável já configurada exclusivamente para
+loopback. Se isso não puder ser confirmado, não use a integração.
+`librehardwaremonitor.py` usa um socket IPv4 direto para `127.0.0.1`,
+porta de 1 a 65535 (8085 por padrão). Envia somente `GET /data.json` com
+cabeçalhos fixos e a porta. Não usa DNS, proxy, redirecionamento, credenciais,
+descoberta, comandos de controle, reset, WMI ou recursos vinculados no JSON.
+Não instala nem inicia o servidor. Respostas 401 e 403 encerram a sessão.
+
+Cada operação do socket tem timeout de 2 s. O temporizador da GUI também
+cobre respostas lentas que entregam pequenos fragmentos. Exige HTTP 200,
+`application/json` em UTF-8, tamanho declarado único de até 512 KiB e corpo
+completo sem compactação ou codificação de transferência. O leitor rejeita
+chaves duplicadas, valores não finitos, profundidade acima de 32 e árvores
+com mais de 2048 nós visitados. Percorre `Children`, associa cada `SensorId`
+ao `HardwareId` ancestral e ao `Type`. Aceita apenas `Temperature`, `Fan`,
+`Voltage` e `Power`. Usa `RawValue` numérico. Um valor ausente ou incompatível
+fica indisponível, mesmo com `Value` localizado. Ignora `RawMin`, `RawMax`,
+imagens, energia acumulada e percentuais de controle. Versões com estrutura
+ou identificadores diferentes podem não produzir leituras.
+
+### Identidade, protocolo e ciclo de vida
+
+O worker associa pela chave interna do provedor. No Linux a chave reúne
+tipo, grupo e rótulo normalizado. A posição na lista nunca identifica um
+sensor. Uma chave repetida invalida todas as ocorrências nessa amostra.
+A continuidade exige observações consecutivas com a mesma chave, tipo,
+categoria e nome. Uma mudança, lacuna de identidade ou reaparecimento
+gera novo número de sessão. Uma leitura ausente de um canal ainda identificado
+mantém o vínculo. Uma troca física ou reinício que reutilize os mesmos
+identificadores entre duas consultas pode passar despercebido, sobretudo
+com um único sensor sem rótulo. Após reconexão, substituição ou reinício
+do provedor, encerre a sessão e inicie outra.
+
+Somente nomes de uma lista restrita chegam à interface. Os demais recebem
+o nome Sensor. Nomes de máquinas, caminhos, números de série, identificadores
+brutos e mensagens do provedor ficam fora da projeção. A aplicação não
+persiste leituras. Origem, horário UTC e duração monotônica são comuns às
+leituras de cada amostra imutável. A unidade deriva do tipo. O protocolo
+NDJSON `pc-diagnostic.sensors` v1 valida origem, sequência consecutiva,
+tempo não regressivo, chaves, tipos, faixas numéricas, identidade e estados
+terminais. Limita cada linha a 24 KiB, o buffer a 64 KiB e o processamento
+a quatro mensagens por evento. Há até 64 canais por amostra e 256 números
+distintos por sessão. Exceder esses limites encerra a leitura.
+
+O coletor usa relógio monotônico e alvo de 2 s entre inícios. Um ciclo
+atrasado espera outro intervalo completo. O controlador aguarda até 10 s
+pela primeira amostra e 7 s pelas seguintes. Cancelar ou fechar solicita
+encerramento assíncrono. Não há reinício automático. A sessão reutiliza
+`Statistics` do monitoramento de recursos e mantém a última amostra e os
+extremos por canal. Ausência preserva os extremos e zero participa do cálculo.
+Uma falha mantém a tabela histórica até uma nova sessão produzir leituras.
+
 ## Saúde de discos físicos
 
 A aba Armazenamento é independente do diagnóstico de espaço por volume.
@@ -295,7 +368,7 @@ mesmo tipo após desconexão não pode ser distinguido de forma confiável.
 
 ### Execução e privacidade
 
-O controlador usa um modo ativo entre quatro e inicia diretamente o
+O controlador usa um modo ativo entre cinco e inicia diretamente o
 executável com QProcess, usando a pasta do programa como diretório de
 trabalho. Não há shell, processo intermediário, serviço ou elevação.
 O botão Cancelar, Esc, o fechamento e o temporizador de 30 s solicitam

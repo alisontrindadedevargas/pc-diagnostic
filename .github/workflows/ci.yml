@@ -52,3 +52,4 @@ jobs:
           python -m pytest tests/gui tests/test_inventory.py tests/test_inventory_protocol.py
           tests/test_monitoring.py tests/test_monitoring_protocol.py
           tests/test_storage_health.py tests/test_storage_health_parser.py
+          tests/test_sensors.py tests/test_sensors_providers.py tests/test_sensors_protocol.py

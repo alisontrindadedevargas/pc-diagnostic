@@ -8,6 +8,9 @@ from PySide6.QtCore import QObject, QProcess, Qt, QTimer, Signal
 
 from pc_diagnostic.inventory import protocol as inventory_protocol
 from pc_diagnostic.monitoring.protocol import Receiver
+from pc_diagnostic.sensors.models import Source
+from pc_diagnostic.sensors.protocol import Receiver as SensorReceiver
+from pc_diagnostic.sensors.providers import check_port
 from pc_diagnostic.storage_health import commands, parser
 from pc_diagnostic.storage_health.models import Device, Discovery, Operation
 
@@ -23,6 +26,7 @@ SILENT = "Tempo limite de comunicação atingido."
 UNEXPECTED = "O processo foi encerrado inesperadamente."
 STARTUP_MS = 10_000
 INACTIVITY_MS = 5_000
+SENSOR_INACTIVITY_MS = 7_000
 STORAGE_MS = 30_000
 
 
@@ -31,6 +35,7 @@ class Mode(IntEnum):
     INVENTORY = 1
     MONITORING = 2
     STORAGE = 3
+    SENSORS = 4
 
 
 def worker_command(include_storage: bool) -> tuple[str, list[str]]:
@@ -46,18 +51,32 @@ def monitoring_command() -> tuple[str, list[str]]:
     return sys.executable, ["-I", "-m", "pc_diagnostic.monitoring.worker"]
 
 
+def sensors_command(
+    source: Source, port: int, confirmed: bool
+) -> tuple[str, list[str]]:
+    args = ["-I", "-m", "pc_diagnostic.sensors.worker"]
+    if source is Source.WINDOWS and confirmed is True:
+        args.extend(["--loopback-confirmed", "--port", str(check_port(port))])
+    elif source is not Source.LINUX:
+        raise ValueError("Local provider not confirmed")
+    return sys.executable, args
+
+
 class Controller(QObject):
     started = Signal()
     stopping = Signal(str)
     completed = Signal(object, str)
     waiting = Signal()
     sampled = Signal(object)
+    sensor_sampled = Signal(object)
+    sensor_waiting = Signal()
 
     def __init__(self, parent=None, *, timeout_ms: int = 60_000):
         super().__init__(parent)
         self.timeout_ms = timeout_ms
         self._process: QProcess | None = None
         self.mode = Mode.DIAGNOSTIC
+        self.source = {"win32": Source.WINDOWS, "linux": Source.LINUX}.get(sys.platform)
         self._provider = ""
         self.discovery = Discovery(Operation.ABSENT)
 
@@ -76,6 +95,16 @@ class Controller(QObject):
     @property
     def storage_health(self) -> bool:
         return self.mode == Mode.STORAGE
+
+    @property
+    def sensors(self) -> bool:
+        return self.mode == Mode.SENSORS
+
+    def start_sensors(self, port: int = 8085, *, confirmed: bool = False) -> None:
+        if self.active or self.source is None:
+            return
+        command = sensors_command(self.source, port, confirmed)
+        self._launch(command, Mode.SENSORS)
 
     def start(self, include_storage: bool) -> None:
         self._launch(
@@ -155,8 +184,8 @@ class Controller(QObject):
         )
         timer = QTimer(process)
         timer.setSingleShot(True)
-        if self.monitoring:
-            self._receiver = Receiver()
+        if self.monitoring or self.sensors:
+            self._receiver = SensorReceiver(self.source) if self.sensors else Receiver()
             self._watchdog = timer
             self._drain = QTimer(process)
             self._drain.setSingleShot(True)
@@ -182,6 +211,8 @@ class Controller(QObject):
             process.kill()
         elif self.monitoring:
             self.waiting.emit()
+        elif self.sensors:
+            self.sensor_waiting.emit()
 
     def _stop(self, process: QProcess, reason: str) -> None:
         if process is not self._process or self._reason:
@@ -195,7 +226,7 @@ class Controller(QObject):
     def _read(self, process: QProcess) -> None:
         if process is not self._process or self._reason:
             return
-        if self.monitoring:
+        if self.monitoring or self.sensors:
             self._read_samples(process)
             return
         self._data.extend(process.read(self._limit + 1 - len(self._data)))
@@ -211,8 +242,13 @@ class Controller(QObject):
             return
         try:
             for sample in self._receiver.feed(bytes(process.read(size))):
-                self._watchdog.start(INACTIVITY_MS)
-                self.sampled.emit(sample)
+                if self.sensors:
+                    self._watchdog.start(SENSOR_INACTIVITY_MS)
+                    if not sample.state.terminal:
+                        self.sensor_sampled.emit(sample)
+                else:
+                    self._watchdog.start(INACTIVITY_MS)
+                    self.sampled.emit(sample)
                 if self._reason or process is not self._process:
                     return
         except ValueError:
@@ -235,7 +271,7 @@ class Controller(QObject):
     ) -> None:
         if process is not self._process:
             return
-        if self.monitoring:
+        if self.monitoring or self.sensors:
             # finished can arrive before the next deferred batch. Keep the slot
             # reserved until the last complete frames have been delivered.
             self._drain.stop()
@@ -248,6 +284,15 @@ class Controller(QObject):
                         0, self, lambda: self._finish(process, code, status)
                     )
                     return
+            if (
+                self.sensors
+                and not self._reason
+                and code == 0
+                and status == QProcess.ExitStatus.NormalExit
+                and self._receiver.terminal
+            ):
+                self._complete(process, self._receiver.terminal, "")
+                return
             failure = (
                 FAILED
                 if code and status == QProcess.ExitStatus.NormalExit

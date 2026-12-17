@@ -91,6 +91,11 @@ QPushButton#secondary {
 QPushButton#secondary:hover { background: #233747; }
 QPushButton#secondary:disabled { color: #8496a8; border-color: #304152; }
 QPushButton#secondary:focus, QComboBox:focus { border: 1px solid #61e1cd; }
+QSpinBox {
+    background: #101822; border: 1px solid #446579;
+    padding: 6px; border-radius: 6px; min-width: 70px;
+}
+QSpinBox:disabled { color: #adc1d3; }
 QComboBox {
     background: #192634; border: 1px solid #446579;
     padding: 10px; border-radius: 9px;
