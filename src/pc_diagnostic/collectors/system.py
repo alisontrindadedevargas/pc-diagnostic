@@ -13,9 +13,35 @@ from pc_diagnostic.models import DiagnosticIssue, SystemInfo
 from ._read import read
 
 
+def _windows_version() -> str | None:
+    try:
+        import winreg
+    except ModuleNotFoundError:
+        return None
+
+    path = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+    access = winreg.KEY_QUERY_VALUE | winreg.KEY_WOW64_64KEY
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, path, 0, access) as key:
+        major, major_type = winreg.QueryValueEx(key, "CurrentMajorVersionNumber")
+        minor, minor_type = winreg.QueryValueEx(key, "CurrentMinorVersionNumber")
+        build, build_type = winreg.QueryValueEx(key, "CurrentBuildNumber")
+
+    if major_type != winreg.REG_DWORD or minor_type != winreg.REG_DWORD:
+        return None
+    if type(major) is not int or not 1 <= major <= 0xFFFFFFFF:
+        return None
+    if type(minor) is not int or not 0 <= minor <= 0xFFFFFFFF:
+        return None
+    if build_type != winreg.REG_SZ or not isinstance(build, str):
+        return None
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", build) or int(build) > 0xFFFFFFFF:
+        return None
+    return f"{major}.{minor}.{build}"
+
+
 def _version() -> str | None:
     if sys.platform == "win32":
-        return ".".join(map(str, sys.getwindowsversion().platform_version))
+        return _windows_version()
     if sys.platform == "linux":
         # Exclude local build labels from the kernel release.
         release = Path("/proc/sys/kernel/osrelease").read_text(encoding="utf-8")
