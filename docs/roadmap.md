@@ -1,7 +1,7 @@
 # Plano de desenvolvimento
 
-As etapas P00 a P04-C foram integradas à `main`. A P04-D está em revisão
-técnica local. A publicação e as etapas P04-E em diante dependem de autorização.
+As etapas P00 a P04-D foram integradas à `main`. A P04-E está em revisão
+técnica local. A publicação e a etapa P05 dependem de autorização.
 
 | Etapa | Objetivo | Critério de conclusão proposto |
 | --- | --- | --- |
@@ -13,9 +13,9 @@ técnica local. A publicação e as etapas P04-E em diante dependem de autoriza�
 | P04-B — Monitoramento em tempo real | Acompanhar CPU e RAM na janela em sessões sob demanda. | Verificar cadência, estatísticas da sessão, histórico limitado, lacunas, comunicação e encerramento assíncrono. |
 | P04-C — Diagnóstico de armazenamento | Consultar indicadores SMART sob demanda com smartctl opcional. | Validar a descoberta, a seleção, a interpretação ATA e NVMe, a privacidade e o controle do processo com simulações. Reservar a leitura real para validação autorizada separadamente. |
 | P04-D — Sensores avançados | Acompanhar sensores na quinta aba sob demanda. | Validar provedores simulados, comunicação restrita ao loopback, identidade, privacidade, extremos da sessão e interrupção assíncrona. |
-| P04-E — Relatórios técnicos | Avaliar geração de relatórios sob demanda. | Definir conteúdo e revisão de privacidade antes da exportação. |
+| P04-E — Relatórios técnicos | Exportar resultados selecionados em PDF local. | Validar a prévia, os dados congelados, a privacidade, a paginação e a gravação segura com exemplos sintéticos. |
 | P05 — Distribuição e publicação | Preparar artefatos de distribuição e instruções de instalação. | A instalação é verificada em ambiente limpo para cada plataforma anunciada. |
 
-Os [requisitos](requirements.md) orientam as etapas P01 a P04-D.
+Os [requisitos](requirements.md) orientam as etapas P01 a P04-E.
 As responsabilidades previstas para cada parte do código estão descritas
 na [arquitetura](architecture.md).

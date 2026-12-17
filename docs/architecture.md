@@ -18,7 +18,7 @@ as sondas do psutil nem inicia a consulta.
 | `cli/formatter.py` | Recebe o relatório e as versões para produzir texto em português. |
 | `gui/app.py` e `gui/__main__.py` | Iniciam a janela somente a pedido e orientam a instalação se faltar Qt. |
 | `gui/window.py` e `gui/widgets.py` | Organizam os controles e cartões, inclusive a transição para uma coluna. |
-| `gui/theme.py` e `gui/presentation.py` | Definem a identidade visual e a formatação em português. |
+| `gui/theme.py`, `gui/presentation.py` e `formatting.py` | Definem a identidade visual, as ocorrências e as unidades compartilhadas com o PDF. |
 | `gui/controller.py` | Coordena sinais de um QProcess por execução e o temporizador. |
 | `gui/worker.py` e `gui/protocol.py` | Chamam o serviço e transferem o resultado validado sem importar Qt. |
 
@@ -163,7 +163,8 @@ placeholders e padrões de risco. O slot aceita apenas formatos conhecidos.
 Essas regras conservadoras podem omitir dados legítimos e não garantem
 a identificação de todo texto arbitrário inserido por um fabricante.
 
-As cinco abas usam o mesmo controlador. As abas inativas ficam indisponíveis
+As cinco modalidades de coleta e a aba Relatórios compartilham o controlador.
+As abas inativas ficam indisponíveis
 durante a coleta. O inventário inicia `sys.executable -I -m pc_diagnostic.inventory.worker`
 sem processos auxiliares. Cancelamento, timeout de 60 s, verificação da
 identidade de callbacks e fechamento seguem o ciclo de vida da P03.
@@ -396,7 +397,7 @@ explícita. Não reproduz stderr, mensagens, JSON bruto, argv, caminhos pessoais
 hostname, série, WWN, EUI-64 ou NGUID. Somente modelo e firmware passam pelos
 filtros de texto, com alfabeto restrito e limites de 64 e 24 caracteres.
 Esses filtros podem suprimir rótulos legítimos e não autenticam texto arbitrário
-fornecido por um programa adulterado. A aplicação não grava medições, não
+fornecido por um programa adulterado. A consulta não grava medições, não
 transmite dados e não baixa componentes.
 
 ### Interpretação
@@ -615,6 +616,81 @@ apenas o número sequencial do volume. Caminhos de montagem são usados internam
 consultar espaço. Não entram no resultado, assim como hostname, usuários,
 rótulos, números de série ou identificadores de dispositivo. Não há
 telemetria, transmissão ou gravação automática dos dados.
+
+## Relatórios técnicos
+
+### Origem e consistência
+
+Após o encerramento de cada coleta, `gui/reports.py` recebe os modelos
+estruturados ou a sessão finalizada. Não lê textos dos widgets e não chama
+coletores. `reports/presentation.py` converte os dados permitidos em tabelas
+imutáveis de `reports/models.py`. O formatador do inventário é compartilhado.
+`formatting.py` centraliza unidades e critérios de completude do diagnóstico.
+Essas projeções e `reports/snapshot.py` funcionam sem Qt. O snapshot congela
+a seleção em ordem fixa, com o instante da geração da prévia em UTC.
+
+A janela retém em memória a última projeção de cada modalidade. Uma
+tentativa sem nova medição mantém o resultado anterior identificado como
+histórico. Uma falha SMART crítica mesmo sem leitura detalhada entra como
+resultado próprio. Uma falha operacional posterior sem dados conserva a
+leitura anterior e identifica o estado da tentativa mais recente.
+Uma busca de discos ou troca de seleção não produz medição SMART.
+O horário SMART corresponde ao fim da consulta observado pela janela.
+Diagnóstico e inventário usam o início registrado nos modelos. Sessões
+contínuas usam a hora da última amostra e a duração monotônica observada.
+
+O monitor conta as amostras efetivamente recebidas desde o início, inclusive
+as que saíram da janela do gráfico. Acumula a indicação de valores ausentes,
+atrasos e saltos de sequência. O histórico de sensores mantém a indicação
+de leituras parciais e os extremos por identidade temporária. Não se
+reconstroem séries ausentes. Valores indisponíveis são distintos de zero.
+
+### Prévia, impressão e privacidade
+
+A geração e a escrita usam tarefas finitas em `QThread`. A janela bloqueia
+as coletas durante essas tarefas e os diálogos de destino. Se houver pedido
+de fechamento, aguarda a conclusão. Uma coleta bloqueia a sexta aba e
+invalida a prévia, assim como uma mudança na seleção.
+
+`reports/pdf.py` usa [QPdfWriter](https://doc.qt.io/qt-6/qpdfwriter.html)
+com um buffer de memória, A4, 144 dpi e margens de 14 mm.
+[QTextLayout](https://doc.qt.io/qt-6/qtextlayout.html) mede o texto simples
+e quebra palavras extensas. O paginador reserva o rodapé, repete cabeçalhos
+e inicia outra página antes que uma linha ultrapasse a área disponível.
+Uma linha maior que a área útil causa falha explícita. Não há interpretação
+de HTML, execução de conteúdo ou carregamento de recursos indicados por
+provedores. O [QPdfDocument](https://doc.qt.io/qt-6/qpdfdocument.html)
+abre os bytes gerados. O [QPdfView](https://doc.qt.io/qt-6/qpdfview.html)
+permite rolagem e ampliação. A exportação usa exatamente esses bytes.
+
+O PDF inclui apenas os campos projetados das seções selecionadas. Exclui
+caminhos de volumes e dispositivos, letras das unidades, números de série,
+códigos de peça, identificadores de hardware, mensagens de exceção e
+respostas brutas. Textos de modelos, versões e fabricantes passam pelos
+filtros do inventário e por verificações adicionais de credenciais e IPs.
+Esses filtros podem ocultar versões que pareçam endereços e não identificam
+todo dado sensível disfarçado de nome de produto. Confira a prévia.
+O PDF é um documento comum, sem senha ou criptografia de conteúdo.
+
+### Publicação de arquivo local
+
+`reports/destination.py` acrescenta a extensão PDF quando necessário e
+recusa URLs, caminhos UNC e destinos que não sejam arquivos regulares.
+No Windows verifica o tipo da unidade lógica. No Linux confere o sistema
+de arquivos da montagem aplicável em `/proc/self/mountinfo`. Tipos ausentes,
+ambíguos ou fora da lista local são recusados. O aplicativo não detecta
+sincronização por terceiros, virtualização ou todo armazenamento remoto
+apresentado como disco local. Use uma pasta local de confiança.
+
+A aplicação cria um temporário na pasta escolhida, confere a escrita e
+executa `fsync` antes da publicação. Para criar, usa renomeação sem
+substituição no Windows e criação de link físico no Linux. Sistemas sem
+suporte a essa operação podem rejeitar a criação. Para substituir, solicita
+confirmação, verifica novamente a identidade e os metadados do arquivo e
+usa `os.replace`. O destino não é truncado na preparação. O temporário é
+removido ao fim da operação. Interrupção abrupta ou falha na remoção pode
+deixar um temporário. A verificação anterior à substituição não fornece
+exclusão mútua contra outros programas alterando a pasta simultaneamente.
 
 ## Empacotamento e testes
 

@@ -4,13 +4,13 @@
 
 A triagem local sob demanda reúne o núcleo de diagnóstico da P01,
 a interface de terminal da P02, a janela opcional da P03, o inventário
-da P04-A, o monitoramento da P04-B, os indicadores SMART da P04-C
-e os sensores da P04-D.
+da P04-A, o monitoramento da P04-B, os indicadores SMART da P04-C,
+os sensores da P04-D e a exportação local da P04-E.
 A instalação sem Qt deve manter a consulta Python e os comandos
 de terminal. Consultar o diagnóstico original dispensa o extra de inventário.
 
-Histórico persistente, exportação de
-relatórios e distribuição de executáveis ficam fora desse recorte.
+Histórico automático, transmissão de relatórios e distribuição de
+executáveis ficam fora desse recorte.
 
 ## Requisitos funcionais
 
@@ -170,6 +170,24 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
 - **RF29** — Preservar o histórico em memória após interrupção. Sinalizar
   falhas e lacunas sem divulgar texto livre, identificadores físicos ou
   nomes de máquinas. Usar simulações nos testes e manter a CLI inalterada.
+
+## Critérios técnicos da P04-E
+
+- **RF30** — A sexta aba permite selecionar separadamente as cinco
+  modalidades com resultados disponíveis. Consultas ausentes são indicadas
+  e nunca iniciadas pela exportação. Preservar a CLI e a largura de 390 px.
+- **RF31** — Congelar a seleção e os dados estruturados em uma projeção
+  imutável. Impedir coletas concorrentes durante a geração e a gravação.
+  Invalidar a prévia em caso de nova consulta ou mudança de seleção.
+- **RF32** — Apresentar relatório A4 paginado, em português, com datas UTC,
+  tabelas, alertas SMART, dados ausentes, históricos, estados operacionais,
+  extremos observados e ressalvas das seções incluídas.
+- **RF33** — Gravar somente por solicitação explícita em destino local,
+  usando os bytes revisados. Confirmar substituição, tratar falhas sem
+  truncar arquivos preexistentes e informar sucesso, cancelamento ou erro.
+- **RF34** — Excluir identificadores pessoais e saídas brutas da projeção,
+  tratar campos como texto simples e dispensar novas dependências. Verificar
+  a exportação exclusivamente com dados sintéticos nos testes e exemplos.
 
 ## Fundação e compatibilidade
 

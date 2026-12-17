@@ -175,6 +175,10 @@ class SensorsPage(QScrollArea):
         self.status.setObjectName(role)
         self.status.style().polish(self.status)
 
+    @property
+    def awaiting_sample(self):
+        return self._fresh
+
     def started(self):
         self._fresh = True
         self.port.setEnabled(False)

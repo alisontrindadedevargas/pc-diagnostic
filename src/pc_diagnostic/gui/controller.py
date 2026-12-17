@@ -76,6 +76,7 @@ class Controller(QObject):
         self.timeout_ms = timeout_ms
         self._process: QProcess | None = None
         self.mode = Mode.DIAGNOSTIC
+        self.exporting = False
         self.source = {"win32": Source.WINDOWS, "linux": Source.LINUX}.get(sys.platform)
         self._provider = ""
         self.discovery = Discovery(Operation.ABSENT)
@@ -130,7 +131,7 @@ class Controller(QObject):
         return bool(self._provider)
 
     def start_storage(self, index: int | None = None) -> Operation | None:
-        if self.active:
+        if self.active or self.exporting:
             return None
         target = None
         if index is None:
@@ -161,7 +162,7 @@ class Controller(QObject):
         include_storage: bool | None = None,
         target: Device | None = None,
     ):
-        if self.active:
+        if self.active or self.exporting:
             return
         self.mode = mode
         self.target = target
