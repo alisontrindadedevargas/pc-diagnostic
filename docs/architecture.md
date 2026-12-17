@@ -163,7 +163,7 @@ placeholders e padrões de risco. O slot aceita apenas formatos conhecidos.
 Essas regras conservadoras podem omitir dados legítimos e não garantem
 a identificação de todo texto arbitrário inserido por um fabricante.
 
-As duas abas usam o mesmo controlador. A aba inativa fica indisponível
+As três abas usam o mesmo controlador. As abas inativas ficam indisponíveis
 durante a coleta. O inventário inicia `sys.executable -I -m pc_diagnostic.inventory.worker`
 sem processos auxiliares. Cancelamento, timeout de 60 s, verificação da
 identidade de callbacks e fechamento seguem o ciclo de vida da P03.
@@ -175,6 +175,77 @@ O leitor valida UTC, chaves, duplicatas, tipos, intervalos, textos e
 coerência entre estado e itens. Há limites de 256 KiB, 128 caracteres
 por campo textual e 32 registros por grupo WMI. Registros excedentes
 tornam o grupo parcial. O protocolo do diagnóstico permanece separado.
+
+## Monitoramento em tempo real
+
+O pacote `pc_diagnostic.monitoring` é independente de Qt. O gerador
+`collector.samples()` produz instâncias imutáveis de `Sample` e `Metrics`
+definidas em `models.py`. Cada chamada a `next` é bloqueante. A janela
+delega esse trabalho a um processo persistente por sessão, iniciado com
+`sys.executable -I -m pc_diagnostic.monitoring.worker`. Aplicam-se os
+mesmos limites do modo isolado descritos acima. O worker não importa Qt.
+
+### Amostragem e unidades
+
+O [psutil](https://psutil.readthedocs.io/stable/) fornece três leituras
+independentes. A utilização da CPU vem de `cpu_percent(interval=1.0)`,
+que compara os tempos globais dentro da própria chamada, inclusive na
+primeira amostra. Se ela falhar cedo, o coletor espera o tempo restante
+com base no relógio monotônico. Cada ciclo abre uma janela nova, sem
+recuperar ciclos perdidos. O custo de coleta pode elevar o intervalo real.
+
+`cpu_freq().current` informa MHz e pode refletir um valor nominal no
+Windows. `virtual_memory()` fornece `total` físico e `available` em bytes,
+além de `percent`, a parcela de uso calculada a partir da diferença entre
+total e disponível. A GUI converte capacidades para GiB. A disponibilidade
+depende do sistema e do provedor. Erros operacionais e campos inválidos
+afetam só as métricas correspondentes. Uma capacidade disponível maior que
+o total é descartada. Não há leituras de processos individuais ou WMI.
+
+### Transporte e ciclo de vida
+
+`protocol.py` usa NDJSON em UTF-8 pela saída padrão. Cada linha termina
+em LF e contém `protocol` igual a `pc-diagnostic.monitoring`, `version`
+inteira 1, `sequence` positiva e `sample`. A amostra inclui `collected_at`
+em ISO 8601 UTC, `elapsed` em segundos monotônicos desde o início e
+`metrics` com cinco campos obrigatórios. Uma ausência é `null`.
+
+O leitor rejeita chaves extras, ausentes ou duplicadas, tipos incorretos,
+números não finitos, percentuais fora de 0 a 100 e capacidades negativas.
+O total deve ser positivo. Como limites de transporte, sequência e bytes
+cabem em 63 bits positivos, o tempo vai até 2³² − 1 segundos e a frequência
+de 0 a 1.000.000 MHz. A sequência cresce estritamente. O tempo decorrido
+pode repetir, mas não retroceder. O relógio civil pode sofrer ajustes.
+
+O receptor recompõe linhas fragmentadas e processa até oito mensagens
+por evento, retomando pendências por temporizador. O limite por linha é
+2.048 bytes com LF. O limite de recepção da aplicação é 8.192 bytes,
+incluindo os bytes disponíveis para leitura no processo. Uma violação
+encerra a sessão. A interface descarta stderr e exibe apenas erros locais.
+
+`gui/controller.py` reserva o único processo desde a partida até a confirmação
+de saída ou falha ao iniciar. O temporizador inicial de 10 s cobre também
+a espera pela primeira amostra. Cada mensagem válida inicia novo prazo
+de 5 s, mesmo com métricas parciais. Fragmentos não renovam esse prazo.
+Não há limite de 60 s ou reinício automático. Interromper, fechar ou atingir
+o prazo solicita o encerramento assíncrono. Sair espontaneamente, mesmo
+com código zero, indica interrupção inesperada.
+
+### Estatísticas e gráficos
+
+`session.py` mantém o último valor de cada campo e os extremos válidos
+desde a primeira amostra da sessão. Ausências substituem o valor atual
+sem apagar extremos. O histórico separado usa uma `deque` de até 121
+amostras, descartando também pontos mais de 120 s atrás da última leitura.
+`gui/chart.py` usa QPainter com eixo vertical de 0 a 100% e eixo horizontal
+relativo à última amostra, em janelas de 10, 30, 60 ou 120 s.
+Uma ausência quebra apenas a série afetada. Um salto de sequência ou
+intervalo superior a 2 s quebra ambas. Pontos isolados permanecem visíveis.
+
+`gui/monitoring.py` mantém o painel em memória como histórico ao interromper
+ou falhar. A primeira amostra válida da próxima execução cria uma nova
+sessão com extremos próprios. Se a partida falhar, o resultado anterior
+permanece identificado. Fechar a aplicação descarta o histórico.
 
 ## Interface de terminal
 

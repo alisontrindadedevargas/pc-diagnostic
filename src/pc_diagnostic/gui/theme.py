@@ -64,7 +64,7 @@ QTabWidget::pane { border: 0; background: #101822; }
 QTabBar::tab {
     background: #101822;
     color: #bdccda;
-    padding: 12px 18px;
+    padding: 12px 10px;
     border-bottom: 2px solid #304152;
 }
 QTabBar::tab:selected { color: #61e1cd; border-color: #58dfc9; }

@@ -3,11 +3,12 @@
 ## Escopo da versão inicial
 
 A triagem local sob demanda reúne o núcleo de diagnóstico da P01,
-a interface de terminal da P02, a janela opcional da P03 e o inventário
-da P04-A. A instalação sem Qt deve manter a consulta Python e os comandos
+a interface de terminal da P02, a janela opcional da P03, o inventário
+da P04-A e o monitoramento da P04-B.
+A instalação sem Qt deve manter a consulta Python e os comandos
 de terminal. Consultar o diagnóstico original dispensa o extra de inventário.
 
-Monitoramento contínuo, histórico, exportação de
+Histórico persistente, exportação de
 relatórios e distribuição de executáveis ficam fora desse recorte.
 
 ## Requisitos funcionais
@@ -106,6 +107,27 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
 - **RF13** — Não inferir slots vazios, modo de inicialização, VRAM,
   saúde da bateria ou frequência física da memória. Nenhuma coleta
   contínua, instalação de driver ou alteração de configuração faz parte da P04-A.
+
+## Critérios técnicos da P04-B
+
+- **RF14** — Iniciar o monitoramento apenas por comando explícito na
+  terceira aba. Consultar CPU global por intervalo positivo de 1 s,
+  frequência reportada em MHz e RAM total, disponível e percentual.
+  Manter a cadência em falhas rápidas e evitar rajadas após atrasos.
+- **RF15** — Registrar em memória sequência, UTC e tempo monotônico.
+  Preservar zeros, separar ausências e rejeitar números inválidos.
+  Calcular os extremos válidos da sessão independentemente da janela
+  gráfica. Reiniciar os cálculos a cada nova sessão.
+- **RF16** — Desenhar CPU e RAM de 0 a 100% pelos tempos efetivos.
+  Limitar o histórico a 120 s e 121 amostras. Interromper o traçado
+  em leituras ausentes, sequências descontínuas ou atrasos acima de 2 s.
+- **RF17** — Usar um worker persistente e isolado, sem Qt, rede ou WMI.
+  Validar o [protocolo NDJSON](architecture.md#monitoramento-em-tempo-real)
+  e limitar o trabalho por evento. Não divulgar exceções ou salvar dados.
+- **RF18** — Impedir sobreposição de qualquer das três coletas. Oferecer
+  interrupção por botão ou Esc, redimensionamento e fechamento assíncrono.
+  Expirar após 10 s sem primeira mensagem ou 5 s de inatividade posterior.
+  Preservar o histórico após falha ou interrupção, sem reinício automático.
 
 ## Fundação e compatibilidade
 
