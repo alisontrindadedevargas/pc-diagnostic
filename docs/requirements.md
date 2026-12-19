@@ -9,8 +9,11 @@ os sensores da P04-D e a exportação local da P04-E.
 A instalação sem Qt deve manter a consulta Python e os comandos
 de terminal. Consultar o diagnóstico original dispensa o extra de inventário.
 
-Histórico automático, transmissão de relatórios e distribuição de
-executáveis ficam fora desse recorte.
+Histórico automático e transmissão de relatórios ficam fora desse recorte.
+A P05-B acrescenta o [pacote portátil para Windows x64](windows.md) para
+revisão interna. Ele deve preservar as seis abas, a CLI e o isolamento dos
+processos, incluir o runtime e iniciar sem elevação ou coleta automática.
+Instalador, assinatura e publicação ficam fora da P05-B.
 
 ## Requisitos funcionais
 

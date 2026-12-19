@@ -11,6 +11,14 @@ O terminal e os serviços Python funcionam sem Qt.
 O diagnóstico e o monitoramento dispensam o extra de inventário. A aplicação
 não envia telemetria nem grava medições automaticamente.
 
+## Pacote portátil para Windows x64
+
+O protótipo da P05-B está em revisão interna, sem assinatura digital.
+Extraia o ZIP completo em uma pasta de confiança. Abra `PCDiagnostic.exe`
+para usar a janela ou execute `.\pc-diagnostic.exe --help` no PowerShell.
+Consulte o [procedimento de build, validação e limites](docs/windows.md).
+A homologação em Windows limpo sem Python instalado está pendente.
+
 ## Instalação para desenvolvimento
 
 Use Python 3.11 ou superior na raiz do repositório. O projeto usa `venv`,
@@ -374,9 +382,11 @@ A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
 com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
 gráfico no Windows com Python 3.14 também instala esse extra e instancia
 o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
-As nove verificações da P04-D passaram após a integração. A P04-E usa
+As nove verificações do baseline da P05-B passaram após a integração da
+correção de versão do Windows. A P04-E usa
 resultados sintéticos para testar a geração, a prévia e a gravação de PDFs.
-A CI remota da P04-E está pendente. As simulações não comprovam a comunicação
+A P05-B acrescenta um trabalho de build portátil ainda sem execução remota.
+As simulações não comprovam a comunicação
 com discos, adaptadores, sensores ou versões reais dos provedores.
 
 ## Documentação

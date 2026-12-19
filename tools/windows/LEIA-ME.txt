@@ -1,0 +1,38 @@
+PC Diagnostic para Windows x64
+Pacote portátil de revisão interna, sem assinatura digital.
+
+Extraia o ZIP inteiro para uma pasta local de confiança. Confira o SHA-256
+recebido por um canal confiável. Mantenha os executáveis junto de _internal.
+Abra PCDiagnostic.exe sem elevação. A janela começa sem resultados.
+No PowerShell, use .\pc-diagnostic.exe --help para consultar as opções.
+PCDiagnosticWorker.exe é auxiliar interno. Não requer Python no PATH.
+
+Nenhum provedor SMART ou de sensores acompanha este pacote. Não foi possível
+homologar a leitura ATA/NVMe no dispositivo SCSI da P05-A-H1. Mantenha a
+integração de sensores desligada se não puder confirmar que o servidor
+escuta exclusivamente em loopback. Não reduza as proteções do Windows.
+Revise os dados antes de compartilhar qualquer relatório.
+
+Licenças e componentes
+O código do PC Diagnostic usa a licença MIT em LICENSE.txt. As bibliotecas
+e os demais componentes mantêm os próprios termos na pasta licenses.
+
+- CPython 3.14 e biblioteca padrão, incluindo libffi, sob os termos em
+  Python.txt. OpenSSL 3 usa Apache 2.0. Fontes em https://www.python.org/
+  e https://github.com/openssl/openssl
+- psutil (BSD), pywin32 (avisos Win32, Pythonwin e COM) e carregador do
+  PyInstaller (GPL com exceção para aplicações empacotadas).
+- Qt, PySide6 e Shiboken 6.12.1, com Qt PDF e PDFium. As bibliotecas Qt
+  são dinâmicas. Consulte LGPL-3.0-only.txt, GPL-3.0-only.txt e os avisos
+  qt*.txt. Preservam-se os direitos de substituir bibliotecas compatíveis
+  e de engenharia reversa para depurar modificações sob a LGPL.
+  https://code.qt.io/cgit/qt/
+  https://code.qt.io/cgit/pyside/pyside-setup.git/
+  https://doc.qt.io/qtpdf/qtpdf-licensing.html
+- Mesa (opengl32sw) e runtimes Microsoft Visual C++ (MSVCP e VCRUNTIME).
+  https://docs.mesa3d.org/license.html
+  https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+
+Os avisos incluem componentes condicionais das distribuições originais.
+Antes de qualquer redistribuição, revise os direitos de distribuição,
+as fontes correspondentes e as obrigações de cada biblioteca.

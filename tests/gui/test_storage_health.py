@@ -1,12 +1,15 @@
 """QProcess lifecycle tests use isolated Python substitutes, never physical disks."""
 
+import ctypes
 import json
+import os
 import sys
 from time import monotonic
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 
 import pytest
-from PySide6.QtCore import QProcess, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QProcess, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLabel, QTableWidget
 
@@ -15,6 +18,28 @@ from pc_diagnostic.gui.window import MainWindow
 from pc_diagnostic.storage_health import commands
 from pc_diagnostic.storage_health.models import Operation
 from pc_diagnostic.storage_health.parser import MAX_BYTES
+
+
+@pytest.mark.parametrize("allowed", [True, False])
+def test_frozen_external_environment(monkeypatch, tmp_path, allowed):
+    root = tmp_path / "_internal"
+    safe = tmp_path / "system"
+    monkeypatch.setattr(sys, "_MEIPASS", str(root), raising=False)
+    monkeypatch.setenv("PATH", os.pathsep.join(map(str, (root, root / "Qt", safe))))
+    kernel = Mock()
+    kernel.SetDllDirectoryW.return_value = allowed
+    monkeypatch.setattr(ctypes, "WinDLL", lambda _: kernel, raising=False)
+    process = Mock()
+    command = (str(tmp_path / "smartctl.exe"), ["-j", "--scan"])
+    assert controller._start_external(process, command) is allowed
+    env = process.setProcessEnvironment.call_args.args[0]
+    assert env.value("PATH") == str(safe)
+    if allowed:
+        process.start.assert_called_once_with(*command)
+        assert kernel.SetDllDirectoryW.call_args_list == [call(None), call(str(root))]
+    else:
+        process.start.assert_not_called()
+        kernel.SetDllDirectoryW.assert_called_once_with(None)
 
 
 def wait(condition):
@@ -26,6 +51,63 @@ def wait(condition):
 
 def child(source):
     return sys.executable, ["-I", "-c", source]
+
+
+@pytest.fixture
+def frozen_directory(monkeypatch):
+    kernel = Mock()
+    monkeypatch.setattr(ctypes, "WinDLL", lambda _: kernel, raising=False)
+    runtime = SimpleNamespace(platform="win32", frozen=True, _MEIPASS="bundle")
+    monkeypatch.setattr(controller, "sys", runtime)
+    return kernel.SetDllDirectoryW
+
+
+def test_frozen_restore_failure_after_start(app, frozen_directory):
+    runner = controller.Controller()
+    frozen_directory.side_effect = [True, False]
+    completions = []
+    runner.completed.connect(
+        lambda result, reason: completions.append((result, reason))
+    )
+    with patch.object(QCoreApplication, "exit") as exit_app:
+        runner._launch(child("import time; time.sleep(30)"), controller.Mode.STORAGE)
+        process = runner._process
+        try:
+            assert frozen_directory.call_args_list == [call(None), call("bundle")]
+            assert process.processId() > 0
+            assert runner._reason, "Failed restoration accepted after starting child"
+            assert not completions
+            exit_app.assert_not_called()
+            runner.cancel()
+            wait(lambda: not runner.active)
+            QTest.qWait(30)
+            assert completions == [(None, controller.DLL_RESTORE_FAILED)]
+            exit_app.assert_called_once_with(1)
+            with patch.object(QProcess, "start") as start:
+                runner.start(False)
+                start.assert_not_called()
+        finally:
+            runner.cancel()
+            wait(lambda: not runner.active)
+
+
+@pytest.mark.parametrize("restored", [True, False])
+def test_frozen_start_failure(app, frozen_directory, tmp_path, restored):
+    runner = controller.Controller()
+    frozen_directory.side_effect = [True, restored]
+    events = []
+    runner.completed.connect(lambda result, reason: events.append((result, reason)))
+    with patch.object(QCoreApplication, "exit") as exit_app:
+        runner._launch((str(tmp_path / "missing.exe"), []), controller.Mode.STORAGE)
+        wait(lambda: not runner.active)
+        QTest.qWait(30)
+        assert frozen_directory.call_args_list == [call(None), call("bundle")]
+        if restored:
+            assert events == [(None, controller.START_FAILED)]
+            exit_app.assert_not_called()
+        else:
+            assert events == [(None, controller.DLL_RESTORE_FAILED)]
+            exit_app.assert_called_once_with(1)
 
 
 def reply(doc):
