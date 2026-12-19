@@ -715,6 +715,25 @@ exclusão mútua contra outros programas alterando a pasta simultaneamente.
 
 ## Empacotamento e testes
 
+Os comandos `sys.executable -I -m` descritos acima valem para o Python
+convencional. No [aplicativo empacotado](https://pyinstaller.org/en/stable/runtime-information.html#using-sys-executable-and-sys-argv-0),
+`sys.executable` identifica o próprio executável. Para evitar recursão,
+`_workers.Worker` resolve o caminho absoluto do auxiliar na mesma pasta.
+O auxiliar aceita apenas os quatro modos internos e valida as opções antes
+de importar cada entrada. No Windows, sensores exigem confirmação e porta
+decimal de 1 a 65535. A janela recusa argumentos. A CLI tem entrada própria.
+
+O controlador mantém QProcess, os canais JSON e NDJSON, os limites, o
+cancelamento e os temporizadores. O auxiliar é um executável de console
+para preservar os fluxos binários redirecionados. A GUI usa o subsistema
+gráfico. O smartctl selecionado segue externo e recebe o comando validado
+diretamente. No Windows empacotado, o controlador retira diretórios do
+pacote do PATH do filho e restaura temporariamente a busca padrão de DLLs
+ao criar o processo, conforme a [orientação do PyInstaller](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#launching-external-programs-from-the-frozen-application).
+Essa busca é global ao processo. A janela serializa as operações e repõe
+o diretório do pacote em `finally`. A pasta extraída deve ser confiável.
+Consulte o [procedimento portátil](windows.md) e as ressalvas de homologação.
+
 O layout `src` e o modo `importlib` do pytest exercitam a instalação do
 pacote. O `pyproject.toml` concentra configuração, dependências e descoberta
 de pacotes. O extra `dev` reúne pytest e Ruff. A suíte simula as consultas

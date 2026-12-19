@@ -1,7 +1,7 @@
 # Plano de desenvolvimento
 
-As etapas P00 a P04-D foram integradas à `main`. A P04-E está em revisão
-técnica local. A publicação e a etapa P05 dependem de autorização.
+As etapas P00 a P04-E e a correção de versão do Windows foram integradas
+à `main`. A P05-B está em revisão local. A publicação depende de autorização.
 
 | Etapa | Objetivo | Critério de conclusão proposto |
 | --- | --- | --- |
@@ -14,8 +14,9 @@ técnica local. A publicação e a etapa P05 dependem de autorização.
 | P04-C — Diagnóstico de armazenamento | Consultar indicadores SMART sob demanda com smartctl opcional. | Validar a descoberta, a seleção, a interpretação ATA e NVMe, a privacidade e o controle do processo com simulações. Reservar a leitura real para validação autorizada separadamente. |
 | P04-D — Sensores avançados | Acompanhar sensores na quinta aba sob demanda. | Validar provedores simulados, comunicação restrita ao loopback, identidade, privacidade, extremos da sessão e interrupção assíncrona. |
 | P04-E — Relatórios técnicos | Exportar resultados selecionados em PDF local. | Validar a prévia, os dados congelados, a privacidade, a paginação e a gravação segura com exemplos sintéticos. |
-| P05 — Distribuição e publicação | Preparar artefatos de distribuição e instruções de instalação. | A instalação é verificada em ambiente limpo para cada plataforma anunciada. |
+| P05-A — Homologação | Conferir resultados em hardware autorizado. | Registrar limitações de acesso ao SMART e ao servidor de sensores. |
+| P05-B — Windows x64 | Preparar o [pacote portátil](windows.md). | Verificar a janela, CLI, auxiliares, PDF sintético, licenças e manifesto. Registrar pendências de ambiente limpo. |
 
-Os [requisitos](requirements.md) orientam as etapas P01 a P04-E.
+Os [requisitos](requirements.md) orientam as etapas P01 a P05-B.
 As responsabilidades previstas para cada parte do código estão descritas
 na [arquitetura](architecture.md).

@@ -54,3 +54,25 @@ jobs:
           tests/test_storage_health.py tests/test_storage_health_parser.py
           tests/test_sensors.py tests/test_sensors_providers.py tests/test_sensors_protocol.py
           tests/test_reports.py
+
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          architecture: x64
+      - run: python -m venv "$env:RUNNER_TEMP\build-env"
+      - run: >-
+          & "$env:RUNNER_TEMP\build-env\Scripts\python.exe" -m pip install
+          --only-binary=:all: --require-hashes -r tools/windows/requirements.txt
+      - run: '& "$env:RUNNER_TEMP\build-env\Scripts\python.exe" -m pip check'
+      - run: >-
+          & "$env:RUNNER_TEMP\build-env\Scripts\python.exe" -I -B
+          tools/windows/build.py "$env:RUNNER_TEMP\portable"
+      - run: >-
+          & "$env:RUNNER_TEMP\build-env\Scripts\python.exe" -I -B
+          tools/windows/check.py "$env:RUNNER_TEMP\portable"

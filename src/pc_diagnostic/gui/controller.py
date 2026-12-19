@@ -1,11 +1,21 @@
 """Own one asynchronous child at a time, including shutdown."""
 
+import os
 import sys
 from enum import IntEnum
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, Qt, QTimer, Signal
+from PySide6.QtCore import (
+    QCoreApplication,
+    QObject,
+    QProcess,
+    QProcessEnvironment,
+    Qt,
+    QTimer,
+    Signal,
+)
 
+from pc_diagnostic._workers import Worker
 from pc_diagnostic.inventory import protocol as inventory_protocol
 from pc_diagnostic.monitoring.protocol import Receiver
 from pc_diagnostic.sensors.models import Source
@@ -22,6 +32,7 @@ FAILED = "Falha operacional durante o diagnóstico."
 INVALID = "Resposta inválida ou incompleta."
 TOO_LARGE = "Resposta acima do limite permitido."
 START_FAILED = "Não foi possível iniciar o diagnóstico."
+DLL_RESTORE_FAILED = "Falha ao restaurar a busca de DLLs. Encerrando o aplicativo."
 SILENT = "Tempo limite de comunicação atingido."
 UNEXPECTED = "O processo foi encerrado inesperadamente."
 STARTUP_MS = 10_000
@@ -40,26 +51,57 @@ class Mode(IntEnum):
 
 def worker_command(include_storage: bool) -> tuple[str, list[str]]:
     option = "--include-storage" if include_storage else "--skip-storage"
-    return sys.executable, ["-I", "-m", "pc_diagnostic.gui.worker", option]
+    return Worker.DIAGNOSTIC.command(option)
 
 
 def inventory_command() -> tuple[str, list[str]]:
-    return sys.executable, ["-I", "-m", "pc_diagnostic.inventory.worker"]
+    return Worker.INVENTORY.command()
 
 
 def monitoring_command() -> tuple[str, list[str]]:
-    return sys.executable, ["-I", "-m", "pc_diagnostic.monitoring.worker"]
+    return Worker.MONITORING.command()
 
 
 def sensors_command(
     source: Source, port: int, confirmed: bool
 ) -> tuple[str, list[str]]:
-    args = ["-I", "-m", "pc_diagnostic.sensors.worker"]
     if source is Source.WINDOWS and confirmed is True:
-        args.extend(["--loopback-confirmed", "--port", str(check_port(port))])
-    elif source is not Source.LINUX:
+        return Worker.SENSORS.command(
+            "--loopback-confirmed", "--port", str(check_port(port))
+        )
+    if source is not Source.LINUX:
         raise ValueError("Local provider not confirmed")
-    return sys.executable, args
+    return Worker.SENSORS.command()
+
+
+class _DllRestoreError(RuntimeError):
+    """The packaged application can no longer safely load DLLs."""
+
+
+def _start_external(process: QProcess, command: tuple[str, list[str]]) -> bool:
+    """Keep PyInstaller's DLL search directory out of the external smartctl."""
+    import ctypes
+    from ctypes import wintypes
+
+    root = Path(sys._MEIPASS)
+    env = QProcessEnvironment.systemEnvironment()
+    paths = env.value("PATH").split(os.pathsep)
+    env.insert(
+        "PATH",
+        os.pathsep.join(p for p in paths if p and not Path(p).is_relative_to(root)),
+    )
+    process.setProcessEnvironment(env)
+    set_directory = ctypes.WinDLL("kernel32").SetDllDirectoryW
+    set_directory.argtypes = [wintypes.LPCWSTR]
+    set_directory.restype = wintypes.BOOL
+    if not set_directory(None):
+        return False
+    try:
+        process.start(*command)
+    finally:
+        if not set_directory(str(root)):
+            raise _DllRestoreError
+    return process.state() != QProcess.ProcessState.NotRunning
 
 
 class Controller(QObject):
@@ -75,6 +117,7 @@ class Controller(QObject):
         super().__init__(parent)
         self.timeout_ms = timeout_ms
         self._process: QProcess | None = None
+        self._dll_restore_failed = False
         self.mode = Mode.DIAGNOSTIC
         self.exporting = False
         self.source = {"win32": Source.WINDOWS, "linux": Source.LINUX}.get(sys.platform)
@@ -162,7 +205,7 @@ class Controller(QObject):
         include_storage: bool | None = None,
         target: Device | None = None,
     ):
-        if self.active or self.exporting:
+        if self.active or self.exporting or self._dll_restore_failed:
             return
         self.mode = mode
         self.target = target
@@ -179,7 +222,18 @@ class Controller(QObject):
         process.setStandardInputFile(QProcess.nullDevice())
         process.started.connect(lambda: self._on_started(process))
         process.readyReadStandardOutput.connect(lambda: self._read(process))
-        process.errorOccurred.connect(lambda error: self._error(process, error))
+        external = (
+            self.storage_health
+            and sys.platform == "win32"
+            and getattr(sys, "frozen", False)
+        )
+        # Windows can emit FailedToStart inside start(), before DLL restoration.
+        process.errorOccurred.connect(
+            lambda error: self._error(process, error),
+            Qt.ConnectionType.QueuedConnection
+            if external
+            else Qt.ConnectionType.AutoConnection,
+        )
         process.finished.connect(
             lambda code, status: self._finish(process, code, status)
         )
@@ -199,7 +253,20 @@ class Controller(QObject):
                 timer.setTimerType(Qt.TimerType.PreciseTimer)
             timer.start(STORAGE_MS if self.storage_health else self.timeout_ms)
         self.started.emit()
-        process.start(*command)
+        if not external:
+            process.start(*command)
+            return
+        try:
+            started = _start_external(process, command)
+        except _DllRestoreError:
+            self._dll_restore_failed = True
+            if process.state() == QProcess.ProcessState.NotRunning:
+                self._complete(process, None, DLL_RESTORE_FAILED)
+            else:
+                self._stop(process, DLL_RESTORE_FAILED)
+            return
+        if not started:
+            self._complete(process, None, START_FAILED)
 
     def cancel(self) -> None:
         if self._process is not None:
@@ -329,7 +396,13 @@ class Controller(QObject):
         self._complete(process, report, reason)
 
     def _complete(self, process, report, reason: str) -> None:
+        if process is not self._process:
+            return
         self._process = None
         self._data.clear()
         process.deleteLater()
+        if self._dll_restore_failed:
+            self.completed.emit(None, DLL_RESTORE_FAILED)
+            QCoreApplication.exit(1)
+            return
         self.completed.emit(report, reason)
