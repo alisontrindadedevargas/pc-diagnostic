@@ -1,414 +1,178 @@
-# PC Diagnostic
+# <img src="docs/assets/logo.svg" alt="" width="38" height="38" align="absmiddle"> PC Diagnostic
 
-O PC Diagnostic reúne informações de sistema, processador, memória e
-armazenamento para ajudar profissionais de suporte a investigar lentidão
-e falta de espaço. A consulta é local, sob demanda e somente leitura.
+[![CI da main](https://github.com/alisontrindadedevargas/pc-diagnostic/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alisontrindadedevargas/pc-diagnostic/actions/workflows/ci.yml)
+[![Requer Python 3.11 ou superior](docs/assets/python.svg)](pyproject.toml)
+[![Pacotes para Windows x64](docs/assets/windows.svg)](docs/windows.md)
+[![Código próprio sob licença MIT](docs/assets/licenca.svg)](LICENSE)
 
-A janela permite executar o diagnóstico, consultar o inventário de hardware,
-acompanhar CPU e RAM, consultar indicadores SMART, acompanhar sensores
-e exportar resultados selecionados para PDF.
-O terminal e os serviços Python funcionam sem Qt.
-O diagnóstico e o monitoramento dispensam o extra de inventário. A aplicação
-não envia telemetria nem grava medições automaticamente.
+O **PC Diagnostic** é uma aplicação de triagem local para quem usa, mantém ou presta suporte a computadores. Ajuda a investigar lentidão e falta de espaço, identificar componentes e reunir medições em um PDF para atendimento técnico.
 
-## Pacote portátil para Windows x64
+**Em avaliação interna · 0.1.0.dev0** — Ainda não há release pública. Para experimentar pelo código-fonte, use Python 3.11 ou superior em um ambiente virtual.
 
-O pacote da P05-B está integrado à main, sem assinatura digital.
-Extraia o ZIP completo em uma pasta de confiança. Abra `PCDiagnostic.exe`
-para usar a janela ou execute `.\pc-diagnostic.exe --help` no PowerShell.
-Consulte o [procedimento de build, validação e limites](docs/windows.md).
-A homologação em Windows limpo sem Python instalado está pendente.
+[Executar pelo código-fonte](#executar-pelo-código-fonte) · [Ver as seis abas](#o-que-investigar) · [Usar o terminal](#terminal) · [Entender a arquitetura](#arquitetura)
 
-## Instalador para Windows x64
+[![Diagnóstico sintético concluído com CPU em 28,5%, RAM em 37,5% e volume com 25% de uso](docs/assets/screenshots/diagnostico.png)](docs/assets/screenshots/diagnostico.png)
 
-O [assistente da P05-C](docs/installer.md) instala a versão
-`0.1.0.dev0` apenas para a conta atual, sem elevação, em
-`%LOCALAPPDATA%\PC Diagnostic`. O instalador está em revisão interna e
-não tem assinatura digital. Confira o hash e a origem antes de abrir.
-Feche o aplicativo antes de reinstalar ou remover. A edição portátil
-continua independente. Armazene documentos fora da pasta da aplicação.
+*Interface real com dados sintéticos. Neste exemplo, a consulta opcional de volumes foi habilitada.*
 
-## Instalação para desenvolvimento
+## O que investigar
 
-Use Python 3.11 ou superior na raiz do repositório. O projeto usa `venv`,
-`pip` e setuptools. A única dependência de execução do núcleo é
-[psutil](https://pypi.org/project/psutil/7.2.2/) na faixa `>=7.2.2,<8`.
-A versão mínima foi validada localmente e a próxima versão principal
-depende de revisão. O extra `dev` instala pytest e Ruff.
+| Aba | O que você pode conferir |
+| --- | --- |
+| **Diagnóstico** | Sistema, tempo ligado, CPU, RAM e volumes opcionais via psutil. O espaço livre não indica saúde física. |
+| **Inventário de hardware** | CPU, placa-mãe, BIOS, memória, vídeo e bateria. O extra `inventory` habilita WMI no Windows. Sem ele, a consulta se limita a CPU e bateria. |
+| **Monitoramento** | Gráficos de CPU e RAM com extremos da sessão via psutil. Lacunas indicam atrasos ou dados ausentes. |
+| **Armazenamento** | Condição SMART e alertas de um disco ATA ou NVMe. Requer `smartctl` e acesso ao disco. Alguns adaptadores são incompatíveis. |
+| **Sensores** | Temperatura e rotação com psutil no Linux. No Windows, o LibreHardwareMonitor opcional também pode fornecer tensão e potência. |
+| **Relatórios** | Prévia com Qt PDF e exportação na janela. Só usa os resultados selecionados da sessão. |
 
-### Windows com PowerShell
+Uma leitura **completa** responde à consulta solicitada. Uma **parcial** preserva os dados obtidos e pode conter alertas importantes. **Indisponível** indica falta de informação, diferente de zero. O aplicativo não faz reparos automáticos. Uma consulta concluída não descarta outros defeitos nem substitui a avaliação técnica.
+
+### Outras telas com dados sintéticos
+
+Expanda uma aba e selecione a imagem para vê-la em tamanho original.
+
+<details>
+<summary>Inventário de hardware · Processador, memória DDR5 e demais componentes de exemplo</summary>
+
+[![Processador, memória DDR5 e demais componentes de exemplo](docs/assets/screenshots/inventario.png)](docs/assets/screenshots/inventario.png)
+
+</details>
+
+<details>
+<summary>Monitoramento · Dois minutos de uso simulado da CPU e da RAM, com mínimos e máximos</summary>
+
+[![Dois minutos de uso simulado da CPU e da RAM, com mínimos e máximos](docs/assets/screenshots/monitoramento.png)](docs/assets/screenshots/monitoramento.png)
+
+</details>
+
+<details>
+<summary>Armazenamento · Leitura SMART de um NVMe fictício com reserva de 99%</summary>
+
+[![Leitura SMART de um NVMe fictício com reserva de 99%](docs/assets/screenshots/armazenamento.png)](docs/assets/screenshots/armazenamento.png)
+
+</details>
+
+<details>
+<summary>Sensores · Temperatura, rotação, tensão e potência simuladas em cinco sensores</summary>
+
+[![Temperatura, rotação, tensão e potência simuladas em cinco sensores](docs/assets/screenshots/sensores.png)](docs/assets/screenshots/sensores.png)
+
+</details>
+
+<details>
+<summary>Relatórios · Primeira página do PDF sintético com as cinco seções selecionadas</summary>
+
+[![Primeira página do PDF sintético com as cinco seções selecionadas](docs/assets/screenshots/relatorios.png)](docs/assets/screenshots/relatorios.png)
+
+</details>
+
+## Executar pelo código-fonte
+
+Obtenha uma cópia do [repositório](https://github.com/alisontrindadedevargas/pc-diagnostic) e abra o terminal na raiz, junto ao [pyproject.toml](pyproject.toml). Confira a versão do Python antes de criar a `.venv`. Estes comandos dispensam ativação e abrem a janela sem iniciar coletas.
+
+**Windows · PowerShell**
 
 ```powershell
+python --version
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\pc-diagnostic.exe --help
-.\.venv\Scripts\python.exe -m pc_diagnostic --skip-storage
+.\.venv\Scripts\python.exe -m pip install -e ".[gui,inventory]"
+.\.venv\Scripts\python.exe -m pc_diagnostic.gui
 ```
 
-### Linux
+**Linux · Bash**
 
 ```bash
+python3 --version
 python3 -m venv .venv
-.venv/bin/python -m pip install -e ".[dev]"
-.venv/bin/pc-diagnostic --help
-.venv/bin/python -m pc_diagnostic --skip-storage
+.venv/bin/python -m pip install -e ".[gui]"
+.venv/bin/python -m pc_diagnostic.gui
 ```
 
-Os caminhos acima dispensam ativação. Em um ambiente existente, repita a
-instalação editável para registrar os comandos.
+Para usar só o terminal, troque o argumento de `-e` por `.` ou por `".[inventory]"` para incluir WMI no Windows. O núcleo requer psutil. A janela requer PySide6, pacotes compatíveis com o Python escolhido e bibliotecas gráficas do sistema. Veja [versões e alternativas de execução](docs/consultas.md#ambiente).
 
-## Interface gráfica opcional
+### Recebi um pacote interno para Windows x64
 
-Na raiz do repositório, com o ambiente virtual ativo, execute
+Os binários atuais **não têm assinatura digital**. Antes de abrir, [confira a origem e o SHA-256](docs/windows.md#verificar-o-arquivo). Um hash igual confirma a correspondência com a referência, sem autenticar o autor. Se houver dúvida ou divergência, interrompa. Mantenha as proteções do Windows ativas.
 
-```text
-python -m pip install -e ".[dev,gui]"
-python -m pc_diagnostic.gui
-```
+- **[Portátil](docs/windows.md)** — Extraia o ZIP inteiro em uma pasta local confiável. Abra `PCDiagnostic.exe` ou execute `.\pc-diagnostic.exe --help` nessa pasta.
+- **[Instalador](docs/installer.md)** — Feche a aplicação. O assistente instala para a conta atual, sem elevação, em `%LOCALAPPDATA%\PC Diagnostic`. Cria a entrada de remoção e o atalho no menu Iniciar. O atalho da área de trabalho é opcional.
 
-Também é possível iniciar pelo comando `pc-diagnostic-gui`. Para uso sem
-as ferramentas de desenvolvimento, instale apenas `".[gui]"`. No PowerShell
-sem ativação, use os caminhos completos dos executáveis da pasta local.
+Ambas as formas incluem o runtime. A homologação em Windows limpo sem Python instalado está pendente.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[dev,gui]"
-.\.venv\Scripts\pc-diagnostic-gui.exe
-```
+## Terminal
 
-1. A janela abre sem consultar o equipamento. **Incluir armazenamento**
-   começa desmarcado. Ative a opção somente se desejar consultar volumes.
-2. Selecione **Executar diagnóstico**. Use Tab para navegar e Espaço para
-   acionar o controle em foco. Reduza a largura para ler em uma coluna.
-3. Use **Cancelar** ou Esc para interromper. Após 60 segundos, a janela
-   solicita o encerramento do processo automaticamente. Uma chamada
-   bloqueada no sistema pode atrasar a saída. O fechamento da janela e
-   uma nova execução dependem da confirmação do fim do processo.
-4. Confira o horário em UTC e as ocorrências. Dados ausentes aparecem
-   como `Indisponível`. Uma tentativa sem resultado mantém a última leitura
-   identificada como anterior. O uso elevado não comprova defeito físico.
+**A janela começa com os volumes desmarcados. A CLI sem opções consulta volumes.** Se houver suspeita de falha no disco, omita essa leitura. Consultas nativas podem bloquear.
 
-O extra usa [PySide6](https://pypi.org/project/PySide6/6.12.1/) na faixa
-`>=6.12.1,<6.13`. A versão inicial tem wheel Windows x64 compatível com
-o CPython 3.14 local. A faixa aceita correções dessa série e reserva a
-próxima versão secundária para revalidação. Confira a disponibilidade de
-wheels e das bibliotecas gráficas do sistema antes de usar outra plataforma.
+Use `.\.venv\Scripts\pc-diagnostic.exe` no PowerShell ou `.venv/bin/pc-diagnostic` no Bash como comando base (`pc-diagnostic`). O módulo `python -m pc_diagnostic` aceita as mesmas opções com o interpretador do ambiente.
 
-## Inventário de hardware
-
-No Windows, com a `.venv` ativa, execute na raiz do repositório
-
-```powershell
-python -m pip install -e ".[dev,gui,inventory]"
-pc-diagnostic --inventory
-python -m pc_diagnostic --inventory
-```
-
-Os dois últimos comandos são equivalentes. Para usar apenas o terminal,
-instale `python -m pip install -e ".[inventory]"`. Para consultar na
-janela, abra `pc-diagnostic-gui`, escolha **Inventário de hardware**
-e pressione **Consultar hardware**. Abrir ou trocar de aba não inicia
-consultas. Apenas uma coleta pode estar ativa. O botão **Cancelar**, a
-tecla Esc e o limite de 60 segundos valem para diagnóstico e inventário.
-Na CLI, a consulta é síncrona e pode demorar se o provedor não responder.
-
-O inventário mostra processadores, placa-mãe, BIOS, módulos de memória,
-adaptadores gráficos e bateria. O resultado parcial identifica as
-limitações por grupo. Uma consulta sem resposta válida na GUI mantém o
-resultado anterior identificado. A velocidade configurada é reproduzida
-na unidade documentada pelo WMI. Não serve para deduzir o clock físico
-ou a taxa efetiva da memória.
-
-O extra instala [pywin32](https://pypi.org/project/pywin32/312/) somente
-no Windows. Sem ele, a consulta avançada indica a dependência ausente.
-Fora do Windows, indica os grupos sem suporte. Em ambos os casos tenta
-obter um resumo agregado da CPU e dados da bateria. O inventário não mede
-discos. Combinar `--inventory` com `--skip-storage` é inválido e retorna 2.
-Inventários completos e parciais retornam 0. Falhas fatais conhecidas
-retornam 1.
-
-Para uso programático
-
-```python
-from pc_diagnostic.services.inventory import run_inventory
-
-inventory = run_inventory()
-print(inventory.partial, inventory.memory.status)
-```
-
-As consultas são locais e de leitura. O projeto não pede privilégios
-administrativos, instalação global do COM ou drivers. Consulte as
-[fontes e limitações do inventário](docs/architecture.md#inventário-de-hardware)
-antes de interpretar ou compartilhar o resultado.
-
-## Monitoramento de CPU e RAM
-
-Com o extra gráfico instalado, abra **Monitoramento** e pressione
-**Iniciar monitoramento**. A coleta só começa por comando explícito.
-Enquanto ela estiver ativa, as demais abas ficam indisponíveis.
-Use **Interromper monitoramento** ou Esc para parar. A janela aguarda
-o fim do processo e identifica os dados conservados como históricos.
-Uma nova sessão substitui o painel anterior ao receber sua primeira amostra.
-
-- A CPU indica o uso global durante uma janela de um segundo. A frequência
-  em MHz é a informada pelo sistema e pode ser nominal no Windows.
-- A RAM mostra a capacidade física e a memória disponível em GiB. O uso
-  percentual considera a parcela que não está disponível de imediato.
-- Os gráficos de 0 a 100% mostram até 120 segundos e 121 amostras em memória.
-  O ponto de referência de 0 s é a última amostra. Falhas, saltos de sequência
-  e intervalos acima de dois segundos interrompem a linha.
-- Mínimos e máximos abrangem a sessão inteira, inclusive leituras que já
-  saíram do gráfico. Zero conta como medição. Valores indisponíveis ficam
-  fora do cálculo. A duração acompanha a última amostra, com horário em UTC.
-
-A cadência alvo é de uma amostra por segundo e pode variar com o sistema.
-O monitor não tem limite total de duração. Se faltarem mensagens válidas
-por 10 s no início ou 5 s depois da primeira leitura, a janela solicita
-o encerramento. Para tentar novamente, inicie outra sessão.
-O [protocolo NDJSON local](docs/architecture.md#monitoramento-em-tempo-real)
-dispensa rede, arquivos intermediários e consultas periódicas ao WMI.
-O terminal mantém os comandos anteriores.
-
-## Armazenamento e SMART
-
-A aba **Armazenamento** usa o `smartctl` do
-[Smartmontools](https://github.com/smartmontools/smartmontools) como
-provedor opcional. As outras abas funcionam sem ele. A aplicação não o
-instala nem inicia serviços. Se quiser usar a aba, obtenha o utilitário
-em uma instalação confiável. No Windows, use o instalador oficial com
-o componente de linha de comando. No Linux, use o pacote `smartmontools`
-da distribuição. A versão deve oferecer JSON 1.0 e as opções descritas
-na [arquitetura](docs/architecture.md#saúde-de-discos-físicos).
-
-1. Em **Localizar smartctl**, selecione o arquivo executável real
-   (`smartctl.exe` no Windows ou `smartctl` no Linux). Confira a procedência
-   do programa. A validação do caminho não autentica o binário.
-2. Pressione **Localizar discos**. Selecione uma entrada da lista.
-   O endereço pode mudar após reconexão. Nesse caso, refaça a descoberta.
-3. Use **Consultar saúde** para ler apenas o disco escolhido. A seleção
-   do programa e a troca de abas não iniciam consultas. Use **Cancelar**
-   ou Esc para interromper. O prazo de cada operação é de 30 segundos.
-4. Leia a condição SMART junto com o estado da consulta. Uma leitura parcial
-   pode conter um alerta crítico. O histórico indica um resultado anterior.
-
-**SMART não garante a integridade futura dos dados.** Mesmo uma consulta
-de leitura pode despertar ou afetar um disco com defeito. Se houver risco
-de perda de dados, evite repetir consultas. O sistema pode exigir permissões
-adicionais para abrir o dispositivo. A aplicação não pede elevação automática.
-
-O painel apresenta atributos ATA/SATA e indicadores NVMe. Valores brutos
-ATA dependem do modelo. O desgaste NVMe pode superar 100% e não expressa
-uma probabilidade de falha. Adaptadores USB/SAT dependem do suporte do
-provedor. SCSI e RAID ficam fora da interpretação desta etapa.
-O diagnóstico de volumes e a CLI continuam separados dessa consulta.
-
-## Sensores de hardware
-
-Abra **Sensores** na janela. A troca de aba não inicia a leitura.
-
-- **Linux** usa as funções disponíveis de temperatura e ventoinhas do
-  psutil. A disponibilidade depende do sistema e dos drivers. Uma zona
-  ACPI pode representar diferentes componentes e aparece em **Outros**.
-  Os limites alto e crítico vêm do provedor quando disponíveis.
-- **Windows** requer uma instalação confiável do
-  [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
-  já em execução com servidor restrito exclusivamente ao loopback. A
-  aplicação não instala, inicia ou configura esse servidor. Uma conexão
-  local não comprova que ele esteja restrito. **Se não puder confirmar
-  essa configuração, não use a integração.** Informe a porta já configurada
-  (padrão 8085) e confirme a restrição na janela. A única comunicação
-  permitida é a leitura de `http://127.0.0.1:8085/data.json` com a porta
-  escolhida. A aplicação não fornece credenciais. Se houver exigência de
-  autenticação, mantenha as proteções e dispense a integração.
-
-Selecione **Iniciar leitura** para consultar a cada 2 s, aproximadamente.
-As demais abas ficam bloqueadas até o encerramento. A tabela mostra
-temperatura em °C, rotação em RPM, tensão em V e potência em W conforme
-disponibilidade. O traço indica dado indisponível. Zero é uma medição válida.
-Os extremos incluem somente os valores observados na sessão. Não há
-classificação universal de risco ou controle de ventoinhas.
-
-Use **Interromper leitura** ou Esc. Se o provedor ficar indisponível,
-a sessão termina sem reconexão automática. A última amostra fica identificada
-como histórico até a primeira leitura da próxima sessão ou o fechamento
-da janela. Após reconectar ou trocar hardware ou reiniciar o provedor,
-inicie uma nova sessão. Veja as [limitações de identidade](docs/architecture.md#sensores-de-hardware).
-
-## Relatórios técnicos em PDF
-
-Use a janela com o extra `gui` já descrito. A exportação usa os módulos
-Qt PDF incluídos no PySide6. A CLI continua disponível sem Qt.
-
-1. Execute as consultas desejadas nas abas correspondentes. Encerre
-   sessões contínuas antes de abrir **Relatórios**. A aba não inicia
-   coletas e indica quais seções ainda não possuem resultados.
-2. Marque individualmente as seções disponíveis e escolha **Gerar prévia**.
-   Percorra as páginas A4 e use **Ampliar** para conferir os detalhes.
-   Mudar a seleção ou iniciar outra consulta invalida a prévia.
-3. Revise os dados antes de compartilhar. Escolha **Exportar PDF**,
-   indique uma pasta local sem sincronização e confirme qualquer
-   substituição. Cancelar a escolha ou recusar a substituição mantém o
-   arquivo existente. A gravação usa os mesmos bytes da prévia.
-
-| Seção | Resultados incluídos |
+| Opção | Resultado |
 | --- | --- |
-| Diagnóstico geral | Sistema, CPU, memória e uso dos volumes consultados. |
-| Inventário de hardware | CPU, placa-mãe, BIOS, memória, GPU e bateria conforme disponibilidade. |
-| Monitoramento | Duração observada, amostras recebidas, lacunas, últimas medições e extremos de CPU e RAM. |
-| Armazenamento | Resultado da consulta SMART, condição, alertas e indicadores ATA/SATA ou NVMe do disco consultado. A descoberta sozinha não gera relatório. |
-| Sensores | Últimas medições, mínimos e máximos por sensor e limites térmicos informados pelo provedor. |
+| `--help` ou `-h` | Mostra a ajuda sem coletar. |
+| `--version` | Mostra a versão sem coletar. |
+| `--skip-storage` | Consulta sistema, CPU e RAM. |
+| `--inventory` | Consulta o inventário sem medir volumes. Incompatível com `--skip-storage`. |
+| Sem opções | Executa o diagnóstico com os volumes elegíveis. |
 
-Cada seção usa o último resultado disponível na janela e pode ter um
-horário diferente. O PDF identifica históricos, falhas e dados parciais.
-O horário de geração corresponde à criação da prévia. A aplicação não
-reabre relatórios nem recupera sessões ao reiniciar.
+O código de saída **0** inclui ajuda, versão e relatório parcial. **1** indica falha fatal e **2** indica argumentos inválidos. A CLI produz texto. JSON e NDJSON são usados internamente na comunicação com processos auxiliares e na leitura de provedores. Não há opção de saída JSON na CLI.
 
-O PDF não contém os caminhos dos dispositivos, identificadores físicos,
-códigos de peça, saídas brutas ou credenciais consultadas pelo aplicativo.
-Filtros podem omitir textos legítimos e não garantem a detecção de dados
-pessoais inseridos em descrições arbitrárias. Proteja a cópia salva.
-As medições não garantem ausência de defeitos, vida útil restante ou
-segurança futura dos dados. Consulte as [limitações de gravação](docs/architecture.md#relatórios-técnicos).
+[Exemplo sintético com build do Windows](docs/consultas.md#exemplo-com-dados-fictícios) · [Uso via Python](docs/consultas.md#uso-via-python)
 
-## Uso no terminal
+## Segurança e privacidade
 
-Com a `.venv` ativa, use qualquer uma das formas abaixo. Sem ativação,
-substitua o comando ou o interpretador pelo caminho indicado para seu sistema.
+- **Coletas locais** — Você inicia as leituras. A aplicação não envia telemetria nem salva medições automaticamente. Revise também qualquer saída do terminal que decidir guardar.
+- **Discos** — Mesmo uma leitura SMART pode despertar ou afetar um disco com defeito. Evite repetir consultas se houver risco de perda. A descoberta física anterior só identificou SCSI. A leitura ATA/NVMe ainda carece de homologação física (H1-L01).
+- **Sensores no Windows** — O acesso HTTP opcional usa apenas `127.0.0.1`. A versão avaliada do servidor pode ampliar a escuta. Uma conexão local não prova que o servidor está restrito ao computador. Sem confirmação independente de loopback exclusivo, mantenha a integração desligada (H1-L02).
+- **PDF** — A exportação exige sua solicitação. O arquivo não tem senha nem criptografia. Os filtros não garantem anonimização. Confira a prévia, escolha uma pasta privada fora da instalação e sem sincronização e compartilhe apenas o necessário por um canal seguro.
 
-| Comando | Resultado |
-| --- | --- |
-| `pc-diagnostic` | Consulta os quatro grupos e apresenta o resultado em português. |
-| `pc-diagnostic --skip-storage` | Executa apenas as consultas de sistema, CPU e memória. |
-| `pc-diagnostic --help` ou `pc-diagnostic -h` | Mostra as opções sem iniciar o diagnóstico. |
-| `pc-diagnostic --version` | Mostra a versão instalada sem carregar os coletores. |
-| `python -m pc_diagnostic` | Executa a mesma interface e aceita as mesmas opções. |
+Veja a [referência de consultas, interrupção e exportação](docs/consultas.md).
 
-**Se um disco estiver com problemas, use `--skip-storage`.** Consultas
-nativas de armazenamento podem demorar ou bloquear. Não há limite
-garantido para a duração total. Capacidade e ocupação não indicam a saúde
-física do disco.
+## Arquitetura
 
-O aviso aparece em `stderr` antes da coleta. O relatório vai para `stdout`,
-sem cores ou sequências de controle. A CLI emite texto UTF-8 quando a
-saída é redirecionada. Para guardar o texto por redirecionamento do shell,
-execute `pc-diagnostic --skip-storage > diagnostico.txt`. O arquivo pode
-conter detalhes do equipamento. Revise-o antes de compartilhar.
+A CLI chama os serviços Python diretamente. A janela PySide6 usa processos separados para manter a interface responsiva. O `smartctl` é um processo externo escolhido pelo usuário. A prévia usa resultados já recebidos.
 
-### Exemplo com dados fictícios
-
-```text
-PC Diagnostic 0.1.0.dev0
-Coleta em 02/01/2026 03:04:05 UTC
-Diagnóstico completo
-
-[Sistema]
-  Sistema operacional      Windows
-  Versão do sistema        10.0
-  Versão do Python         3.14.6
-  Arquitetura do Python    AMD64
-  Tempo de atividade       1 dia e 02:03:04
-
-[Processador]
-  Modelo                   Exemplo
-  Núcleos físicos          4
-  Processadores lógicos    8
-  Frequência               3200,0 MHz
-  Uso da CPU               12,5%
-
-[Memória]
-  Total                    16,00 GiB
-  Disponível               10,00 GiB
-  Uso da memória           37,5%
-
-[Armazenamento]
-  Volume 1 (C:)
-  Sistema de arquivos      NTFS
-  Total                    256,00 GiB
-  Utilizado                64,00 GiB
-  Disponível               192,00 GiB
-  Uso do volume            25,0%
-  Capacidade e uso não indicam a saúde física do disco.
-
-[Ocorrências]
-  Nenhuma ocorrência registrada.
+```mermaid
+flowchart TD
+    CLI["Terminal"] --> S["Serviços de diagnóstico e inventário"]
+    GUI["Janela Qt"] --> W["Workers isolados via QProcess"]
+    W --> S
+    S --> C["Coletores e provedores locais"]
+    C --> I["WMI opcional via pywin32"]
+    W --> M["Monitoramento e sensores"]
+    M --> L["psutil ou HTTP local opcional"]
+    GUI --> A["smartctl opcional via QProcess"]
+    GUI --> R["Resultados em memória"]
+    R --> P["Prévia e PDF local"]
 ```
 
-Uma métrica ausente aparece como `Indisponível`. Um uso de 0% é uma
-medição válida. O diagnóstico parcial preserva os outros resultados e
-lista as ocorrências. A omissão solicitada de armazenamento é indicada
-separadamente, mesmo se outra seção estiver incompleta.
+Python organiza os modelos e serviços. O psutil fornece métricas do sistema. O Qt desenha a interface e gera o relatório, e o Qt PDF exibe a prévia. No Windows, o PyInstaller monta o portátil. O NSIS apresenta o assistente e um auxiliar C# em .NET Framework verifica e instala os arquivos por usuário.
 
-### Códigos de saída
-
-| Código | Significado |
-| --- | --- |
-| 0 | Relatório produzido, inclusive parcial ou com armazenamento omitido. Ajuda e versão também retornam 0. |
-| 1 | Falha fatal de execução. As falhas operacionais conhecidas têm mensagem segura em `stderr`. |
-| 2 | Argumentos inválidos. Consulte `pc-diagnostic --help`. |
-
-No PowerShell, confira `$LASTEXITCODE`. No Bash, use `echo $?` logo após o comando.
-
-## Uso via Python
-
-```python
-from pc_diagnostic.services.diagnostic import run_diagnostic
-
-report = run_diagnostic(skip_storage=True)
-print(report.collected_at, report.storage_skipped)
-```
-
-`run_diagnostic()` mantém as quatro consultas por padrão. O relatório em
-memória preserva capacidades em bytes e percentuais do psutil. A CLI
-converte as capacidades para GiB. A CPU usa uma amostra de 100 ms.
-
-O serviço não transmite nem grava resultados automaticamente. No Windows,
-o terminal pode mostrar a letra das unidades elegíveis. A classificação
-`DRIVE_FIXED` pode incluir discos externos. No Linux, a identificação é
-genérica e o filtro pode excluir volumes locais quando a montagem ou a
-identidade do dispositivo for incerta.
+[Mapa técnico](docs/architecture.md) · [Requisitos](docs/requirements.md) · [Plano de desenvolvimento](docs/roadmap.md)
 
 ## Testes e qualidade
 
-Com a `.venv` ativa, execute na raiz do projeto.
+Para desenvolvimento, inclua o extra `dev` na instalação editável. No Windows, para testar também a GUI e o inventário, use `.\.venv\Scripts\python.exe -m pip install -e ".[dev,gui,inventory]"`. Execute na raiz com o Python da `.venv`. No Linux, substitua `.\.venv\Scripts\python.exe` por `.venv/bin/python`.
 
-```text
-python -m pytest
-python -m ruff check .
-python -m ruff format --check .
-python -m pip check
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pip check
 ```
 
-Os testes simulam as consultas explícitas. Ao ser importado, o próprio
-psutil pode ler tempos de CPU para se inicializar. A suíte não publica
-essas medições. Para a integração real, execute a CLI somente em uma
-máquina autorizada.
+No [commit fe7e75d](https://github.com/alisontrindadedevargas/pc-diagnostic/commit/fe7e75d348d9e74f98661cc97a3c63919e6e7a6c), a validação local registrou **723 testes Python** e **10 cenários sintéticos em C#** aprovados. A [execução 50719642602](https://github.com/alisontrindadedevargas/pc-diagnostic/actions/runs/50719642602) do GitHub Actions passou em **11 de 11** verificações. Esses números são históricos.
 
-Para testar separadamente, use `python -m pytest --ignore=tests/gui` para
-o núcleo, a CLI e o protocolo, ou `python -m pytest tests/gui` após instalar
-o extra gráfico. Os testes de janela usam o plugin `offscreen` por padrão.
+| Trabalho da [CI](.github/workflows/ci.yml) | Escopo naquela execução |
+| --- | --- |
+| `test` × 8 | Windows e Ubuntu com Python 3.11, 3.12, 3.13 e 3.14. pytest verifica núcleo e falhas simuladas, CLI e códigos de saída, protocolos e outros testes sem GUI. Ruff verifica código e formatação. |
+| `gui` | Windows com Python 3.14. Testes de janela fora da tela, prévia, protocolos e criação do localizador WMI sem consultar hardware. A matriz Linux não testa a GUI. |
+| `portable` | Windows x64 com Python 3.14. Montagem e ensaios sintéticos do pacote em pasta separada. |
+| `installer` | Windows x64 com Python 3.14. Compilação e ensaios do auxiliar C# com arquivos sintéticos. Não realiza instalação completa. |
 
-A P04-A foi exercitada localmente no Windows com Python 3.14.6, PySide6
-6.12.1, psutil 7.2.2 e pywin32 312. A matriz sem Qt mantém Windows e Ubuntu
-com Python 3.11 a 3.14 sem instalar o extra de inventário. O trabalho
-gráfico no Windows com Python 3.14 também instala esse extra e instancia
-o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
-As nove verificações do baseline da P05-B passaram após a integração da
-correção de versão do Windows. A P04-E usa
-resultados sintéticos para testar a geração, a prévia e a gravação de PDFs.
-O build portátil passou na CI da P05-B. A P05-C acrescenta um ensaio
-Windows do auxiliar de instalação, ainda sem execução remota.
-As simulações não comprovam a comunicação
-com discos, adaptadores, sensores ou versões reais dos provedores.
+[Como separar as suítes](docs/consultas.md#testes-por-grupo) · [Build portátil](docs/windows.md#para-mantenedores) · [Build do instalador](docs/installer.md#para-mantenedores)
 
-## Documentação
+## Licença e autoria
 
-- [Arquitetura e privacidade](docs/architecture.md)
-- [Requisitos e escopo da versão inicial](docs/requirements.md)
-- [Etapas de desenvolvimento](docs/roadmap.md)
+[Alison Trindade de Vargas](https://github.com/alisontrindadedevargas) · [Licença MIT do código próprio](LICENSE)
 
-## Licença
-
-O código do projeto mantém a [licença MIT](LICENSE). O PySide6 tem
-[licenciamento próprio](https://pypi.org/project/PySide6/6.12.1/), com
-opções LGPLv3, GPLv2, GPLv3 e comercial. Antes de redistribuir, verifique
-os [termos dos componentes Qt](https://doc.qt.io/qtforpython-6/licenses.html)
-e de terceiros incluídos na distribuição.
+Os componentes de terceiros têm licenças próprias, incluindo os [módulos Qt](https://doc.qt.io/qtforpython-6/licenses.html). A distribuição pública dos binários depende da conclusão da revisão de licenças e componentes.

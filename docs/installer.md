@@ -1,9 +1,11 @@
-# Instalador Windows x64 da P05-C
+# Instalador Windows x64 por usuário
 
-Versão 0.1.0.dev0 para revisão interna. O instalador e o aplicativo
+A P05-C foi integrada à `main`. A versão `0.1.0.dev0` é de avaliação interna. O instalador e o aplicativo
 **não têm assinatura digital**. Obtenha-os de uma origem confiável, confira
 o SHA-256 e respeite os alertas do Windows. O [ZIP portátil](windows.md)
-continua utilizável separadamente.
+continua utilizável separadamente. Antes de executar, [calcule e compare o
+SHA-256 do instalador](windows.md#verificar-o-arquivo). Em caso de divergência,
+interrompa o procedimento. O hash do ZIP não valida o instalador.
 
 ## Uso e alterações previstas
 
@@ -22,7 +24,8 @@ ZIP. Requer Windows AMD64, .NET Framework 4.8 compatível e criação de atalhos
 pelo objeto COM WScript.Shell disponível. A homologação foi no Windows 11
 local. Não há instalação de pré-requisitos, alteração de PATH, integração
 de rede, serviço ou atualização automática. O pacote não inclui provedores
-SMART ou de sensores. Continuam válidas as limitações H1-L01 e H1-L02.
+SMART ou de sensores. Continuam válidas as [limitações H1-L01 e H1-L02](windows.md#como-usar).
+Falta validar o funcionamento em Windows limpo.
 
 O destino recebe os 253 arquivos do portátil e o desinstalador. Os atalhos
 se chamam `PC Diagnostic.lnk` e apontam para `PCDiagnostic.exe`. A única
@@ -65,6 +68,16 @@ O nome da chave identifica o produto entre versões.
   com os mesmos direitos. Use somente pastas locais de confiança.
   Não desative proteções para resolver falhas.
 
+## Qual operação escolher
+
+- **Reinstalar** a mesma versão permite repor itens ausentes após conferir a instalação.
+- **Retomar** uma remoção interrompida exige corrigir a causa e executar o desinstalador novamente.
+- **Atualizar** para outra versão ainda não é suportado. Não force a troca sobrescrevendo arquivos ou removendo chaves manualmente.
+
+Se restar uma pasta com documentos após a remoção, a nova instalação será
+recusada. Revise o conteúdo e preserve os documentos em outro local seguro.
+Não apague a pasta indiscriminadamente.
+
 ## Retomar uma desinstalação interrompida
 
 Se o assistente informar que a remoção falhou, feche os processos em uso
@@ -96,7 +109,28 @@ que impeça a própria restauração.
   insegura, 15 para itens preservados na remoção, 16 para falha operacional
   e 17 para execução elevada.
 
-## Receita de build
+## Homologação local
+
+No Windows 11 usado para avaliação, o primeiro ciclo verificou instalação
+sem elevação, os 253 arquivos do portátil, os oito valores da chave de
+remoção e a abertura das seis abas pelo menu Iniciar sem coleta automática.
+A reinstalação da mesma versão manteve os arquivos. A remoção foi confirmada
+por inspeção independente do destino, do registro e do atalho. O auxiliar
+terminou antes da leitura de seu código de saída nesse primeiro ciclo.
+
+No segundo ciclo, após nova instalação, a remoção preservou os documentos
+de teste em PDF e TXT byte a byte. O iniciador e o auxiliar retornaram zero.
+Esses ciclos não cobrem atualização entre versões, atalho na área de
+trabalho real nem uma máquina limpa.
+
+## Para mantenedores
+
+### Receita de build
+
+Use o ZIP aprovado da P05-B-R1, identificado pelo hash abaixo. Uma nova
+compilação do portátil não é uma entrada equivalente sem essa conferência.
+Separe os insumos e os diretórios de saída do repositório. Confira os
+arquivos de entrega explicitamente antes de qualquer distribuição.
 
 O [NSIS 3.13](https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/)
 oferece compilação por linha de comando e assistente Unicode em português
@@ -147,8 +181,8 @@ antes da compilação. A receita é repetível, mas duas compilações locais
 geraram auxiliares e instaladores diferentes em bytes. Confira o hash do
 artefato homologado. A identidade do portátil incorporado é obrigatória.
 
-A matriz anterior e os trabalhos gui e portable continuam configurados.
-O trabalho installer compila o auxiliar com uma entrada de teste separada e
+Na [CI integrada](../README.md#testes-e-qualidade), o trabalho `installer`
+não realiza uma instalação completa. Ele compila o auxiliar com uma entrada de teste separada e
 exercita arquivos e atalhos sintéticos em pasta temporária. Na compilação de
 teste, `Checks.cs` substitui a visão das pastas conhecidas, do papel de
 usuário e do Registro. O ensaio injeta falhas em memória e usa bloqueios

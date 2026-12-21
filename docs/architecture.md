@@ -1,5 +1,21 @@
 # Arquitetura
 
+## Mapa técnico
+
+Os caminhos da aplicação partem de [src/pc_diagnostic](../src/pc_diagnostic).
+A [visão geral](../README.md#arquitetura) mostra onde os fluxos se separam.
+
+| Assunto | Onde acompanhar a execução |
+| --- | --- |
+| [Diagnóstico](#execução-sob-demanda) e [volumes](#seleção-conservadora-de-volumes) | `services/diagnostic.py` coordena os coletores. `models.py` representa os resultados. |
+| [Terminal](#interface-de-terminal) | `cli/main.py` interpreta argumentos, chama os serviços e define a saída. |
+| [Janela e workers](#janela-e-processo-de-diagnóstico) | `gui/window.py` organiza as seis abas. `gui/controller.py` controla os processos, prazos e exclusão entre operações. |
+| [Inventário](#inventário-de-hardware) | `services/inventory.py` coordena os provedores em `inventory/`. |
+| [Monitoramento](#monitoramento-em-tempo-real) e [sensores](#sensores-de-hardware) | Cada pacote tem worker persistente, protocolo e sessão. A GUI mantém os extremos e o histórico limitado. |
+| [SMART](#saúde-de-discos-físicos) | `storage_health/` valida comandos e interpreta a saída do `smartctl` externo. |
+| [Relatórios](#relatórios-técnicos) | `reports/` projeta os resultados em memória. `gui/reports.py` controla seleção, prévia e gravação. |
+| [Pacotes e testes](#empacotamento-e-testes) | [tools/windows](../tools/windows) reúne o build, os ensaios e o instalador. |
+
 ## Execução sob demanda
 
 A função `pc_diagnostic.services.diagnostic.run_diagnostic()` importa os
@@ -30,7 +46,7 @@ Ao executar, o controlador inicia `sys.executable -I -m pc_diagnostic.gui.worker
 com uma única opção interna. Por precaução, o padrão gráfico equivale a
 `run_diagnostic(skip_storage=True)`. A CLI e o serviço mantêm seus padrões.
 
-O [modo isolado do Python](https://docs.python.org/3/using/cmdline.html#cmdoption-I)
+O [modo isolado do Python](https://docs.python.org/3.14/using/cmdline.html#cmdoption-I)
 impede a inclusão automática do diretório atual na busca de módulos,
 ignora `PYTHONPATH` e as demais variáveis `PYTHON*` na inicialização e
 exclui o diretório de pacotes do usuário. Assim, um pacote homônimo no
@@ -40,7 +56,7 @@ A instalação editável na `.venv` continua válida.
 
 O isolamento se aplica ao início do worker. O processo mantém as permissões
 do usuário e continua confiando no interpretador, nos pacotes instalados,
-nos [arquivos `.pth`](https://docs.python.org/3/library/site.html) processados
+nos [arquivos `.pth`](https://docs.python.org/3.14/library/site.html) processados
 nesse ambiente e no código-fonte da instalação editável. A opção `-I`
 não verifica a integridade desses arquivos nem restringe o acesso ao sistema.
 
@@ -251,7 +267,8 @@ permanece identificado. Fechar a aplicação descarta o histórico.
 ## Sensores de hardware
 
 `gui/sensors.py` apresenta a sessão. O controlador compartilhado reserva
-um único processo entre as cinco abas até a saída efetiva. Sob solicitação,
+um único processo para as cinco modalidades de coleta até a saída efetiva.
+A sexta aba, Relatórios, também fica bloqueada durante a coleta. Sob solicitação,
 executa `sys.executable -I -m pc_diagnostic.sensors.worker`. O worker
 persistente dispensa Qt e processos auxiliares. No Windows exige também
 `--loopback-confirmed --port N`. A janela invalida a confirmação quando a
@@ -484,7 +501,7 @@ programação inesperados continuam a se propagar.
 ### Sistema e CPU
 
 No Windows, o coletor forma `major.minor.build` com três
-[valores do Registro mapeados pela Microsoft](https://learn.microsoft.com/fslogix/reference-configuration-settings#fslogix-custom-variables)
+[valores do Registro mapeados pela Microsoft](https://learn.microsoft.com/en-us/fslogix/reference-configuration-settings#custom-environment-variables)
 em `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion`. A consulta usa
 `winreg` com permissão mínima `KEY_QUERY_VALUE`. O sinalizador
 [`KEY_WOW64_64KEY`](https://learn.microsoft.com/windows/win32/winprog64/accessing-an-alternate-registry-view)
@@ -499,7 +516,7 @@ de atualização nem identifica a edição comercial. A leitura depende do
 estado local do Registro, que pode estar incompleto ou desatualizado.
 
 Essa escolha evita iniciar comandos, exigir WMI ou recorrer a
-[`platform_version`](https://docs.python.org/3/library/sys.html#sys.getwindowsversion),
+[`platform_version`](https://docs.python.org/3.14/library/sys.html#sys.getwindowsversion),
 que pode refletir a versão de `kernel32.dll`. Se a consulta falhar ou os
 valores forem inválidos, `version` fica indisponível e a ocorrência
 `system.version` preserva a categoria da falha. Arquitetura e tempo de
@@ -666,7 +683,7 @@ atrasos e saltos de sequência. O histórico de sensores mantém a indicação
 de leituras parciais e os extremos por identidade temporária. Não se
 reconstroem séries ausentes. Valores indisponíveis são distintos de zero.
 
-### Prévia, impressão e privacidade
+### Geração, prévia e privacidade
 
 A geração e a escrita usam tarefas finitas em `QThread`. A janela bloqueia
 as coletas durante essas tarefas e os diálogos de destino. Se houver pedido
@@ -680,8 +697,8 @@ e quebra palavras extensas. O paginador reserva o rodapé, repete cabeçalhos
 e inicia outra página antes que uma linha ultrapasse a área disponível.
 Uma linha maior que a área útil causa falha explícita. Não há interpretação
 de HTML, execução de conteúdo ou carregamento de recursos indicados por
-provedores. O [QPdfDocument](https://doc.qt.io/qt-6/qpdfdocument.html)
-abre os bytes gerados. O [QPdfView](https://doc.qt.io/qt-6/qpdfview.html)
+provedores. O [QPdfDocument](https://doc.qt.io/qtpdf/qpdfdocument.html)
+abre os bytes gerados. O [QPdfView](https://doc.qt.io/qtpdf/qpdfview.html)
 permite rolagem e ampliação. A exportação usa exatamente esses bytes.
 
 O PDF inclui apenas os campos projetados das seções selecionadas. Exclui
@@ -730,8 +747,15 @@ gráfico. O smartctl selecionado segue externo e recebe o comando validado
 diretamente. No Windows empacotado, o controlador retira diretórios do
 pacote do PATH do filho e restaura temporariamente a busca padrão de DLLs
 ao criar o processo, conforme a [orientação do PyInstaller](https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html#launching-external-programs-from-the-frozen-application).
-Essa busca é global ao processo. A janela serializa as operações e repõe
-o diretório do pacote em `finally`. A pasta extraída deve ser confiável.
+Essa busca é global ao processo. A janela serializa as operações. Se a preparação
+falhar, não inicia o processo externo. Em `finally`, após a tentativa
+de partida, confere o retorno de `SetDllDirectoryW` ao restaurar o
+diretório do pacote. Se a restauração falhar, o controlador bloqueia novas
+partidas. Solicita a parada do filho ainda ativo e aguarda sua saída, ou
+finaliza diretamente se ele já parou. Emite uma única conclusão com a falha
+e solicita o encerramento da aplicação com código 1. Registre a mensagem
+para suporte e confira a integridade do pacote antes de reabrir. Não altere
+o PATH ou as DLLs para contornar a falha. Use uma pasta de confiança.
 Consulte o [procedimento portátil](windows.md) e as ressalvas de homologação.
 
 O [instalador Windows](installer.md) incorpora o ZIP aprovado da P05-B-R1.
