@@ -38,8 +38,11 @@ e alterações alheias ao pacote. A atualização entre versões está pendente.
 
 - **RNF01 — Privacidade.** Processar os dados localmente, sem telemetria
   ou persistência automática. Excluir identificadores pessoais do resumo.
-- **RNF02 — Integridade.** Consultar o sistema em modo de leitura e
-  respeitar as permissões do usuário, sem alterar configurações do computador.
+- **RNF02 — Integridade.** Restringir as cinco modalidades de coleta
+  a consultas de leitura com as permissões do usuário. A sexta aba,
+  Relatórios, pode gravar o PDF a pedido (RF33). Instalação e remoção
+  alteram arquivos, atalhos e registros do produto no perfil atual,
+  conforme os critérios da P05-C.
 - **RNF03 — Portabilidade.** Isolar consultas específicas de plataforma e
   documentar as combinações de sistema e Python efetivamente testadas.
 - **RNF04 — Testabilidade.** Permitir testes dos serviços com dados
@@ -155,7 +158,8 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
   estrutura, tipos, limites e máscara de saída. Descartar mensagens brutas,
   identificadores persistentes e campos fora da projeção autorizada.
 - **RF23** — Executar diretamente com QProcess, sem shell. Impedir operações
-  concorrentes nas cinco abas, limitar cada execução SMART a 30 s, aceitar
+  concorrentes entre as cinco modalidades de coleta e a aba Relatórios
+  (RF30 e RF31). Limitar cada execução SMART a 30 s, aceitar
   cancelamento e aguardar a saída assíncrona. Manter o layout em 390 px.
 - **RF24** — Limitar a consulta aos [comandos de leitura](architecture.md#saúde-de-discos-físicos).
   Não alterar SMART, energia, firmware ou partições, nem iniciar autotestes,
@@ -198,11 +202,22 @@ Os [campos e limites de cada coletor](architecture.md) detalham esses critérios
   tratar campos como texto simples e dispensar novas dependências. Verificar
   a exportação exclusivamente com dados sintéticos nos testes e exemplos.
 
+## Verificação dos requisitos
+
+| Escopo | Evidência e limite |
+| --- | --- |
+| RF23, RF30 e RF31 | [Testes da janela](../tests/gui/test_reports.py) verificam bloqueio da prévia durante coleta e exclusão de novas operações durante a geração. |
+| RF32 a RF34 | [Testes dos relatórios](../tests/test_reports.py) e da janela exercitam projeção, privacidade, prévia e gravação sintéticas. |
+| P05-B | [Ensaio do portátil](../tools/windows/check.py) em pasta separada. Ainda falta homologar em Windows limpo. |
+| P05-C e RNF02 | [Testes Python](../tests/test_installer.py) conferem entradas e configuração. [Cenários C#](../tools/windows/installer/Checks.cs) exercitam falhas e retomada da remoção com dados sintéticos. |
+| P05-C em uso | [Homologação local](installer.md#homologação-local) de instalação por usuário, reinstalação da mesma versão e remoção com preservação de documentos. Não demonstra migração de versões. |
+
 ## Fundação e compatibilidade
 
 - Declarar Python 3.11 como versão mínima no `pyproject.toml`. Essa
   declaração orienta a instalação e o lint. A evidência de execução local
-  limita-se ao Python 3.14.6 no Windows.
+  limita-se ao Python 3.14.6 no Windows. A [matriz sem Qt](../README.md#testes-e-qualidade)
+  também exercitou Python 3.11 a 3.14 no Windows e no Ubuntu.
 - Manter o pacote em `src/pc_diagnostic/`.
   Usar pytest e Ruff no ambiente virtual de desenvolvimento.
 - Permitir a instalação editável e a importação do pacote sem iniciar

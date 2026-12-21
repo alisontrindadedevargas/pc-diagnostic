@@ -1,8 +1,25 @@
 # Pacote portátil para Windows x64
 
-O protótipo da P05-B destina-se à revisão interna. O pacote é **sem
-assinatura digital**. Confirme sua procedência e o SHA-256 antes de abrir.
-A execução em Windows limpo sem Python instalado ainda precisa de homologação.
+A P05-B está integrada à `main`. O ZIP `0.1.0.dev0` é de avaliação interna,
+sem assinatura digital. A homologação em Windows limpo sem Python instalado
+está pendente. O [instalador por usuário](installer.md) é independente.
+
+## Verificar o arquivo
+
+Para o ZIP ou o instalador recebido, confirme a procedência e obtenha o
+SHA-256 esperado por um canal confiável do responsável pela entrega.
+Na pasta do arquivo, rode apenas o comando correspondente no PowerShell.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\PC-Diagnostic-0.1.0.dev0-windows-x64.zip'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\PC-Diagnostic-0.1.0.dev0-windows-x64-setup.exe'
+```
+
+Compare os 64 dígitos hexadecimais de `Hash` com a referência do **mesmo
+arquivo e build**, ignorando apenas maiúsculas e minúsculas. Se faltar a
+referência, houver divergência ou a origem for incerta, não extraia nem
+execute o arquivo. Solicite confirmação ao responsável. Um hash publicado
+junto de uma cópia adulterada também pode ter sido alterado.
 
 ## Como usar
 
@@ -27,7 +44,18 @@ contra uma referência confiável e não autentica o fornecedor.
   comprova a restrição do servidor. Sem confirmação independente de escuta
   exclusiva em loopback, mantenha a integração desligada.
 
-## Recriar em PowerShell
+A análise estática apontou uma referência de `win32ui.pyd` a `mfc140u.dll`,
+ausente no ZIP. O projeto não importa `win32ui` diretamente. A necessidade
+dessa DLL para os fluxos usados será avaliada em Windows limpo. A referência
+isolada não justifica instalar runtimes ou baixar DLLs.
+
+## Para mantenedores
+
+### Recriar em PowerShell
+
+Mantenha a saída em pasta externa inédita. Não confie apenas no `.gitignore`
+para excluir binários, relatórios e evidências. Inspecione `git status --short -uall` antes de preparar qualquer entrega. Uma reconstrução local não substitui
+o ZIP exato exigido pelo [build do instalador](installer.md#para-mantenedores).
 
 Use CPython 3.14 x64 no Windows e uma cópia confiável do repositório.
 A compilação local usou 3.14.6. Execute na raiz e interrompa se algum
@@ -66,7 +94,7 @@ SVG existente. UPX e solicitação de elevação estão desativados. Os hashes
 dos wheels, a data do arquivo ZIP e a semente de hash são controlados.
 A reprodução do procedimento não garante binários idênticos entre máquinas.
 
-## Conferência e distribuição
+### Conferência e distribuição
 
 - `build.py` gera `dist/PC-Diagnostic`. O diretório `work` inclui também
   o executável de ensaio `Probe.exe`, fora da distribuição.
