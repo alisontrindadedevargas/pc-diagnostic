@@ -13,11 +13,20 @@ não envia telemetria nem grava medições automaticamente.
 
 ## Pacote portátil para Windows x64
 
-O protótipo da P05-B está em revisão interna, sem assinatura digital.
+O pacote da P05-B está integrado à main, sem assinatura digital.
 Extraia o ZIP completo em uma pasta de confiança. Abra `PCDiagnostic.exe`
 para usar a janela ou execute `.\pc-diagnostic.exe --help` no PowerShell.
 Consulte o [procedimento de build, validação e limites](docs/windows.md).
 A homologação em Windows limpo sem Python instalado está pendente.
+
+## Instalador para Windows x64
+
+O [assistente da P05-C](docs/installer.md) instala a versão
+`0.1.0.dev0` apenas para a conta atual, sem elevação, em
+`%LOCALAPPDATA%\PC Diagnostic`. O instalador está em revisão interna e
+não tem assinatura digital. Confira o hash e a origem antes de abrir.
+Feche o aplicativo antes de reinstalar ou remover. A edição portátil
+continua independente. Armazene documentos fora da pasta da aplicação.
 
 ## Instalação para desenvolvimento
 
@@ -385,7 +394,8 @@ o localizador WMI sem consultar componentes. Os testes simulam os dispositivos.
 As nove verificações do baseline da P05-B passaram após a integração da
 correção de versão do Windows. A P04-E usa
 resultados sintéticos para testar a geração, a prévia e a gravação de PDFs.
-A P05-B acrescenta um trabalho de build portátil ainda sem execução remota.
+O build portátil passou na CI da P05-B. A P05-C acrescenta um ensaio
+Windows do auxiliar de instalação, ainda sem execução remota.
 As simulações não comprovam a comunicação
 com discos, adaptadores, sensores ou versões reais dos provedores.
 

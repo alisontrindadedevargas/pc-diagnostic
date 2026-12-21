@@ -76,3 +76,18 @@ jobs:
       - run: >-
           & "$env:RUNNER_TEMP\build-env\Scripts\python.exe" -I -B
           tools/windows/check.py "$env:RUNNER_TEMP\portable"
+
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          architecture: x64
+      - name: Compile and test installer safeguards with synthetic local files
+        run: >-
+          python -I -B tools/windows/installer/build_installer.py
+          "$env:RUNNER_TEMP\installer-tests" --test

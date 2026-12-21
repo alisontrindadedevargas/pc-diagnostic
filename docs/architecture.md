@@ -734,6 +734,12 @@ Essa busca é global ao processo. A janela serializa as operações e repõe
 o diretório do pacote em `finally`. A pasta extraída deve ser confiável.
 Consulte o [procedimento portátil](windows.md) e as ressalvas de homologação.
 
+O [instalador Windows](installer.md) incorpora o ZIP aprovado da P05-B-R1.
+O NSIS controla as páginas e extrai um auxiliar x64 temporário. O auxiliar
+compara o ZIP e cada arquivo com hashes fixados na compilação, aplica
+as regras de destino e registra a desinstalação no perfil atual. O
+aplicativo instalado não importa o auxiliar nem precisa do compilador.
+
 O layout `src` e o modo `importlib` do pytest exercitam a instalação do
 pacote. O `pyproject.toml` concentra configuração, dependências e descoberta
 de pacotes. O extra `dev` reúne pytest e Ruff. A suíte simula as consultas

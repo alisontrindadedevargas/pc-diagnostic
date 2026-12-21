@@ -1,7 +1,7 @@
 # Plano de desenvolvimento
 
-As etapas P00 a P04-E e a correção de versão do Windows foram integradas
-à `main`. A P05-B está em revisão local. A publicação depende de autorização.
+O pacote portátil da P05-B foi integrado à `main`. O instalador da P05-C
+está em revisão local. A publicação depende de autorização.
 
 | Etapa | Objetivo | Critério de conclusão proposto |
 | --- | --- | --- |
@@ -16,7 +16,8 @@ As etapas P00 a P04-E e a correção de versão do Windows foram integradas
 | P04-E — Relatórios técnicos | Exportar resultados selecionados em PDF local. | Validar a prévia, os dados congelados, a privacidade, a paginação e a gravação segura com exemplos sintéticos. |
 | P05-A — Homologação | Conferir resultados em hardware autorizado. | Registrar limitações de acesso ao SMART e ao servidor de sensores. |
 | P05-B — Windows x64 | Preparar o [pacote portátil](windows.md). | Verificar a janela, CLI, auxiliares, PDF sintético, licenças e manifesto. Registrar pendências de ambiente limpo. |
+| P05-C — Instalador Windows | Instalar por usuário o [pacote aprovado](installer.md). | Validar integridade, atalhos, reinstalação e remoção com preservação de documentos. |
 
-Os [requisitos](requirements.md) orientam as etapas P01 a P05-B.
+Os [requisitos](requirements.md) orientam as etapas P01 a P05-C.
 As responsabilidades previstas para cada parte do código estão descritas
 na [arquitetura](architecture.md).

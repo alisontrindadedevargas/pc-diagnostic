@@ -15,6 +15,12 @@ revisão interna. Ele deve preservar as seis abas, a CLI e o isolamento dos
 processos, incluir o runtime e iniciar sem elevação ou coleta automática.
 Instalador, assinatura e publicação ficam fora da P05-B.
 
+Na P05-C, o [assistente Windows x64](installer.md) deve preservar o pacote
+portátil, exigir confirmação, funcionar offline e limitar as alterações
+ao perfil atual. Atalho na área de trabalho e abertura ao concluir são
+opcionais e começam desmarcados. A remoção deve preservar arquivos pessoais
+e alterações alheias ao pacote. A atualização entre versões está pendente.
+
 ## Requisitos funcionais
 
 | ID | Comportamento esperado | Critério de aceitação |
