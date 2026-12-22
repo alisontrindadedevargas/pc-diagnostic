@@ -9,7 +9,7 @@ O **PC Diagnostic** é uma aplicação de triagem local para quem usa, mantém o
 
 **Em avaliação interna · 0.1.0.dev0** — Ainda não há release pública. Para experimentar pelo código-fonte, use Python 3.11 ou superior em um ambiente virtual.
 
-[Executar pelo código-fonte](#executar-pelo-código-fonte) · [Ver as seis abas](#o-que-investigar) · [Usar o terminal](#terminal) · [Entender a arquitetura](#arquitetura)
+[Manual do usuário](docs/manual.md) · [Solução de problemas](docs/troubleshooting.md) · [Executar pelo código-fonte](#executar-pelo-código-fonte) · [Ver as seis abas](#o-que-investigar) · [Usar o terminal](#terminal) · [Entender a arquitetura](#arquitetura)
 
 [![Diagnóstico sintético concluído com CPU em 28,5%, RAM em 37,5% e volume com 25% de uso](docs/assets/screenshots/diagnostico.png)](docs/assets/screenshots/diagnostico.png)
 
@@ -120,6 +120,8 @@ O código de saída **0** inclui ajuda, versão e relatório parcial. **1** indi
 
 ## Segurança e privacidade
 
+Consulte a [política de segurança](SECURITY.md) antes de comunicar uma possível vulnerabilidade.
+
 - **Coletas locais** — Você inicia as leituras. A aplicação não envia telemetria nem salva medições automaticamente. Revise também qualquer saída do terminal que decidir guardar.
 - **Discos** — Mesmo uma leitura SMART pode despertar ou afetar um disco com defeito. Evite repetir consultas se houver risco de perda. A descoberta física anterior só identificou SCSI. A leitura ATA/NVMe ainda carece de homologação física (H1-L01).
 - **Sensores no Windows** — O acesso HTTP opcional usa apenas `127.0.0.1`. A versão avaliada do servidor pode ampliar a escuta. Uma conexão local não prova que o servidor está restrito ao computador. Sem confirmação independente de loopback exclusivo, mantenha a integração desligada (H1-L02).
@@ -147,7 +149,7 @@ flowchart TD
 
 Python organiza os modelos e serviços. O psutil fornece métricas do sistema. O Qt desenha a interface e gera o relatório, e o Qt PDF exibe a prévia. No Windows, o PyInstaller monta o portátil. O NSIS apresenta o assistente e um auxiliar C# em .NET Framework verifica e instala os arquivos por usuário.
 
-[Mapa técnico](docs/architecture.md) · [Requisitos](docs/requirements.md) · [Plano de desenvolvimento](docs/roadmap.md)
+[Mapa técnico](docs/architecture.md) · [Requisitos](docs/requirements.md) · [Histórico de alterações](CHANGELOG.md) · [Plano de desenvolvimento](docs/roadmap.md)
 
 ## Testes e qualidade
 

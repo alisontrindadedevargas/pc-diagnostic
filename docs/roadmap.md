@@ -12,15 +12,13 @@ revisão técnica, licenças, validação em Windows limpo e autorização.
 | P05-B | Integrada | [Portátil Windows x64](windows.md), com janela, CLI e auxiliar isolado. |
 | P05-C | Integrada | [Instalador por usuário](installer.md) com reinstalação da mesma versão e remoção recuperável. |
 | P05-D1 | Concluída | Auditoria documental e levantamento das pendências de licenciamento e distribuição. |
-| P05-D2 | Em andamento | Apresentação do repositório, capturas sintéticas e atualização das referências técnicas. |
+| P05-D2 | Integrada | Apresentação do repositório, capturas sintéticas e atualização das referências técnicas. |
+| P05-D3 | Em revisão | Documentação essencial com [manual](manual.md), [solução de problemas](troubleshooting.md), [histórico](../CHANGELOG.md) e [segurança](../SECURITY.md). |
 
 ## Próximas etapas propostas
 
-- **P05-D3 — Manual do usuário e documentação de suporte.** Planejar também histórico de mudanças, orientação de contribuição, responsáveis e canal privado para relatos de segurança.
-- **P05-D4 — Adequação de licenças e componentes.** Revisar os itens abaixo antes da distribuição pública.
-- **P05-D5 — Homologação em Windows limpo.** Verificar os dois formatos sem Python pré-instalado e medir os pré-requisitos reais.
-- **P05-D6 — Revisão final de prontidão.** Conferir evidências, limitações e autorização de distribuição.
-- **P05-E — Primeira release pública de avaliação.** Proposta condicionada à conclusão das revisões anteriores.
+- **P05-D4 — Licenças, componentes e homologação em Windows limpo.** Resolver as pendências abaixo e testar o portátil e o instalador sem Python pré-instalado. Verificar os pré-requisitos reais, inclusive a hipótese sobre `mfc140u.dll`.
+- **P05-E — Revisão final e primeira release pública de avaliação.** Conferir evidências, limitações de SMART e sensores, situação da assinatura digital e autorização de distribuição. A publicação depende da conclusão da P05-D4 e de aprovação explícita.
 
 ### Pendências para a P05-D4
 
